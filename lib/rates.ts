@@ -111,7 +111,7 @@ function seedRows(defaultMargin: number): RateRow[] {
   });
 }
 
-interface StoredPair extends PairSides {
+export interface StoredPair extends PairSides {
   marketPrice: number;
   flowMargins: FlowMargins;
   updatedAt: string | null;
@@ -123,7 +123,7 @@ const num = (v: unknown) => (typeof v === "number" ? v : undefined);
 /** Per-flow margins live in `flowMargins: { "A>B": n, "B>A": n }`. Older docs
  *  only have one pair-wide `marginPercent` — that still applies to any flow
  *  that hasn't been given its own margin yet. */
-function parseRateDoc(id: string, data: DocumentData): StoredPair {
+export function parseRateDoc(id: string, data: DocumentData): StoredPair {
   const [a, b] = id.split("_");
   const legacy = num(data.marginPercent);
   const fm = data.flowMargins ?? {};
@@ -149,7 +149,7 @@ const SEED_PRICES = new Map(
 
 /** Stored pairs + global margin → both directions' customer rates for every
  *  corridor. Shared by the one-off read and the realtime subscription. */
-function buildRates(map: Map<string, StoredPair>, defaultMargin: number): RateRow[] {
+export function buildRates(map: Map<string, StoredPair>, defaultMargin: number): RateRow[] {
   return PAIRS.flatMap(({ a, b }) => {
     const key = pairKey(a, b);
     const entry = map.get(key);

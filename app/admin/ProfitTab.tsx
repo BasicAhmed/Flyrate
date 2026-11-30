@@ -21,6 +21,8 @@ import { addSale, deleteSale, getSales, type SaleEntry } from "@/lib/sales";
 import { CURRENCIES, FROM_CURRENCIES, isForwardDirection, isMultiplyCorridor, validToCurrencies, type CurrencyCode } from "@/lib/corridors";
 import { formatSmart } from "@/lib/format";
 import { cacheGet, cacheSet } from "@/lib/localCache";
+import OrdersPanel from "./OrdersPanel";
+import type { AdminOrder } from "@/lib/ordersCore";
 import CapitalCard from "./CapitalCard";
 import HistoryPanel from "./HistoryPanel";
 import DebtsPanel from "./DebtsPanel";
@@ -66,7 +68,13 @@ export default function ProfitTab({
   view,
   disabledFlows = [],
   onOpenInsights,
+  orders = [],
+  ordersLoaded = false,
+  onOrder,
 }: {
+  orders?: AdminOrder[];
+  ordersLoaded?: boolean;
+  onOrder?: (o: AdminOrder) => void;
   view: View; // which section the bottom bar has open
   disabledFlows?: string[];
   onOpenInsights?: () => void;
@@ -78,6 +86,8 @@ export default function ProfitTab({
   const [cached] = useState(() => cacheGet<{ sales: SaleEntry[]; target: number }>("profit"));
   const [loaded, setLoaded] = useState(!!cached);
   const [sales, setSales] = useState<SaleEntry[]>(cached?.sales ?? []);
+  const [addMode, setAddMode] = useState<"orders" | "manual">("orders");
+  const activeOrders = orders.filter((o) => o.status !== "delivered" && o.status !== "cancelled").length;
   const [dailyTarget, setDailyTargetState] = useState(cached?.target ?? 2000);
   const [targetInput, setTargetInput] = useState(String(cached?.target ?? 2000));
   const [savingTarget, setSavingTarget] = useState(false);
@@ -369,7 +379,40 @@ export default function ProfitTab({
         <InsightsPanel sales={sales} rates={rates} target={dailyTarget} today={today} disabledFlows={disabledFlows} />
       )}
 
-      {view === "add" && (
+      {view === "add" && onOrder && (
+        <div className="relative grid grid-cols-2 rounded-2xl bg-surface2 p-1">
+          {(["orders", "manual"] as const).map((k) => (
+            <button
+              key={k}
+              onClick={() => setAddMode(k)}
+              className={`relative z-10 flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-[13px] font-bold transition-colors ${
+                addMode === k ? "text-ink" : "text-muted"
+              }`}
+            >
+              {addMode === k && (
+                <motion.span layoutId="addmode" className="absolute inset-0 -z-10 rounded-xl bg-surface shadow-sm" transition={{ duration: 0.25 }} />
+              )}
+              {k === "orders" ? "الطلبات" : "تسجيل يدوي"}
+              {k === "orders" && activeOrders > 0 && (
+                <span className="rounded-full bg-primary px-1.5 font-mono text-[10px] text-white">{activeOrders}</span>
+              )}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {view === "add" && onOrder && addMode === "orders" && (
+        <OrdersPanel
+          orders={orders}
+          loaded={ordersLoaded}
+          today={today}
+          onOrder={onOrder}
+          onSale={(sale) => setSales((prev) => (prev.some((x) => x.id === sale.id) ? prev : [sale, ...prev]).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)))}
+          onError={onError}
+        />
+      )}
+
+      {view === "add" && (!onOrder || addMode === "manual") && (
         <>
           {/* Add sale */}
           <div className="card p-4">

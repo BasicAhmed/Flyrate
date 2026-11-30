@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
+  ArrowLeft as ArrowLeftIcon,
   ArrowUpDown,
   Check,
   ChevronDown,
@@ -23,9 +24,10 @@ import { convertBetween, type RateRow } from "@/lib/rates";
 import { flowKey } from "@/lib/flows";
 import { DISCOUNT_THRESHOLD_USDT, DISCOUNT_AMOUNT_USDT } from "@/lib/promotions";
 import { getRateHistory, type RateHistoryPoint } from "@/lib/rateHistory";
-import { buildOrderMessage, whatsappLink } from "@/lib/whatsapp";
+import { whatsappLink } from "@/lib/whatsapp";
 import WhatsAppIcon from "./WhatsAppIcon";
 import { useLiveRates } from "./LiveRates";
+import Checkout from "./Checkout";
 
 type Mode = "send" | "receive";
 
@@ -251,6 +253,7 @@ export default function Calculator(props: { rates: RateRow[]; disabledFlows?: st
   const [picker, setPicker] = useState<"from" | "to" | null>(null);
   const [shared, setShared] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [checkout, setCheckout] = useState(false);
 
   const paused = useMemo(() => new Set(disabledFlows), [disabledFlows]);
   const currentToOptions = useMemo(() => validToCurrencies(fromCode), [fromCode]);
@@ -382,6 +385,7 @@ export default function Calculator(props: { rates: RateRow[]; disabledFlows?: st
     setMode(target);
   }
 
+  const closeCheckout = useCallback(() => setCheckout(false), []);
   function orderNow() {
     if (!rate || !toCurrency) return;
     if (flowPaused) {
@@ -393,19 +397,8 @@ export default function Calculator(props: { rates: RateRow[]; disabledFlows?: st
       window.open(whatsappLink(msg), "_blank", "noopener,noreferrer");
       return;
     }
-    const message = buildOrderMessage({
-      amountReceived: fmt(finalAmountReceived),
-      toCurrency: toCurrency.code,
-      toFlag: toCurrency.flag,
-      amountSent: fmt(amountSent),
-      fromCurrency: fromCurrency.code,
-      fromFlag: fromCurrency.flag,
-      rateLine,
-      discountNote: discountApplies
-        ? `خصم ${DISCOUNT_AMOUNT_USDT} USDT (تحويل فوق ${DISCOUNT_THRESHOLD_USDT} USDT) — محسوب في المبلغ`
-        : undefined,
-    });
-    window.open(whatsappLink(message), "_blank", "noopener,noreferrer");
+    if (!(amountNum > 0)) return;
+    setCheckout(true);
   }
 
   async function shareResult() {
@@ -722,22 +715,35 @@ export default function Calculator(props: { rates: RateRow[]; disabledFlows?: st
                 involvesSudan && (
                   <p className="mt-3 flex items-start gap-2 px-2 text-[11px] leading-relaxed text-subtle">
                     <AlertTriangle size={13} className="mt-px shrink-0 text-amber-500" />
-                    سعر الجنيه السوداني بيتقلب — بنأكد ليك السعر النهائي في واتساب قبل التحويل.
+                    سعر الجنيه السوداني بيتقلب — لما تأكد طلبك بنثبّت ليك السعر 30 دقيقة.
                   </p>
                 )
               )}
 
               {/* Actions */}
               <div className="mt-4 flex gap-2">
-                <motion.button
-                  onClick={orderNow}
-                  disabled={!rate || amountNum <= 0}
-                  whileTap={{ scale: 0.98 }}
-                  className="btn-whatsapp h-14 flex-1 rounded-2xl text-[15px]"
-                >
-                  <WhatsAppIcon size={20} />
-                  {flowPaused ? "اسأل عن التوفر" : "اطلب الآن عبر واتساب"}
-                </motion.button>
+                {flowPaused ? (
+                  <motion.button
+                    onClick={orderNow}
+                    disabled={!rate}
+                    whileTap={{ scale: 0.98 }}
+                    className="btn-whatsapp h-14 flex-1 rounded-2xl text-[15px]"
+                  >
+                    <WhatsAppIcon size={20} />
+                    اسأل عن التوفر
+                  </motion.button>
+                ) : (
+                  <motion.button
+                    onClick={orderNow}
+                    disabled={!rate || amountNum <= 0}
+                    whileTap={{ scale: 0.97 }}
+                    className="relative flex h-14 flex-1 items-center justify-center gap-2 overflow-hidden rounded-2xl bg-primary text-[16px] font-extrabold text-white shadow-[0_14px_30px_-12px_rgba(254,82,0,.85)] transition disabled:opacity-40 disabled:shadow-none"
+                  >
+                    <span className="pointer-events-none absolute inset-0 animate-sweep bg-gradient-to-r from-transparent via-white/25 to-transparent" />
+                    <span className="relative">اطلب الآن</span>
+                    <ArrowLeftIcon size={18} className="relative" />
+                  </motion.button>
+                )}
                 <button
                   onClick={shareResult}
                   disabled={!rate || sharing}
@@ -792,6 +798,20 @@ export default function Calculator(props: { rates: RateRow[]; disabledFlows?: st
         rateFor={(c) => lineFor(fromCode, c)}
         isPaused={(c) => paused.has(flowKey(fromCode, c))}
       />
+      {toCurrency && (
+        <Checkout
+          open={checkout}
+          onClose={closeCheckout}
+          from={fromCode}
+          to={toCurrency.code}
+          amount={amountNum}
+          mode={mode}
+          amountSent={amountSent}
+          amountReceived={finalAmountReceived}
+          discount={discountBonus}
+          rateLine={rateLine}
+        />
+      )}
     </section>
   );
 }

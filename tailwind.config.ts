@@ -80,6 +80,10 @@ const config: Config = {
           "0%, 100%": { transform: "translate(0,0) scale(1)" },
           "50%": { transform: "translate(6%, -4%) scale(1.08)" },
         },
+        sweep: {
+          "0%": { transform: "translateX(-100%)" },
+          "60%, 100%": { transform: "translateX(100%)" },
+        },
         shimmer: {
           "0%": { backgroundPosition: "200% 0" },
           "100%": { backgroundPosition: "-200% 0" },
@@ -87,6 +91,7 @@ const config: Config = {
       },
       animation: {
         ticker: "ticker 38s linear infinite",
+        sweep: "sweep 2.6s ease-in-out infinite",
         rise: "rise 0.6s cubic-bezier(0.16,1,0.3,1) forwards",
         "word-in": "word-in 0.8s cubic-bezier(0.16,1,0.3,1) both",
         float: "float 5s ease-in-out infinite",

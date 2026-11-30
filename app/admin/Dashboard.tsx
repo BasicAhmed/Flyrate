@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { motion } from "framer-motion";
 import {
@@ -43,6 +43,8 @@ import { refreshSite } from "@/lib/refreshSite";
 import { getRateHistory } from "@/lib/rateHistory";
 import { BOARD_PAIRS, buildBoard, createDailyBoardBlob } from "@/lib/dailyBoard";
 import ProfitTab, { type View as ProfitView } from "./ProfitTab";
+import { fetchAdminOrders, ding } from "@/lib/ordersAdmin";
+import type { AdminOrder } from "@/lib/ordersCore";
 import ThemeToggle from "@/components/ThemeToggle";
 
 type Tab = ProfitView | "rates";
@@ -50,7 +52,7 @@ type Tab = ProfitView | "rates";
 /** Bottom bar — every admin screen is one tap away. */
 /** Title + one-line hint shown at the top of each screen. */
 const SECTION: Record<Tab, { title: string; hint: string }> = {
-  add: { title: "تسجيل عملية", hint: "سجّل البيع وشوف ربح اليوم" },
+  add: { title: "الطلبات", hint: "طلبات الموقع وتسجيل العمليات" },
   rates: { title: "الأسعار", hint: "أسعار Binance والهوامش والاتجاهات" },
   capital: { title: "رأس المال", hint: "رصيدك والإيداع والسحب" },
   debts: { title: "المستحقات", hint: "مديون لنا ومديون له" },
@@ -59,7 +61,7 @@ const SECTION: Record<Tab, { title: string; hint: string }> = {
 };
 
 const NAV: { id: Tab; label: string; icon: typeof TrendingUp }[] = [
-  { id: "add", label: "تسجيل", icon: PlusCircle },
+  { id: "add", label: "الطلبات", icon: PlusCircle },
   { id: "rates", label: "الأسعار", icon: TrendingUp },
   { id: "capital", label: "رأس المال", icon: Landmark },
   { id: "debts", label: "المستحقات", icon: HandCoins },
@@ -138,6 +140,58 @@ export default function AdminDashboard({ onSignOut, authReady }: { onSignOut: ()
   const [marginInputs, setMarginInputs] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
+
+  // Live orders from the website — polled, with a ding + notification for
+  // new orders and new receipts.
+  const [orders, setOrders] = useState<AdminOrder[]>([]);
+  const [ordersLoaded, setOrdersLoaded] = useState(false);
+  const seen = useRef<Map<string, string> | null>(null);
+  useEffect(() => {
+    if (!authReady) return;
+    let alive = true;
+    const tick = async () => {
+      try {
+        const list = await fetchAdminOrders();
+        if (!alive) return;
+        const prev = seen.current;
+        if (prev) {
+          const fresh = list.filter(
+            (o) => (!prev.has(o.id) && o.status === "awaiting_payment") || (o.status === "proof_uploaded" && prev.get(o.id) !== "proof_uploaded")
+          );
+          if (fresh.length) {
+            ding();
+            if (typeof Notification !== "undefined" && Notification.permission === "granted" && document.visibilityState !== "visible") {
+              const o = fresh[0];
+              new Notification(o.status === "proof_uploaded" ? "إيصال جديد 🧾" : "طلب جديد ✈️", {
+                body: `${o.sender.name} — ${o.amountIn.toLocaleString("en-US")} ${o.from} → ${o.to}`,
+                icon: "/icon.png",
+                tag: o.id,
+              });
+            }
+          }
+        }
+        seen.current = new Map(list.map((o) => [o.id, o.status]));
+        setOrders(list);
+        setOrdersLoaded(true);
+      } catch {
+        if (alive) setOrdersLoaded(true);
+      }
+    };
+    tick();
+    const i = setInterval(() => document.visibilityState === "visible" && tick(), 12000);
+    const onVis = () => document.visibilityState === "visible" && tick();
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      alive = false;
+      clearInterval(i);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, [authReady]);
+  const updateOrder = (o: AdminOrder) => {
+    seen.current?.set(o.id, o.status);
+    setOrders((list) => list.map((x) => (x.id === o.id ? o : x)));
+  };
+  const needsAction = orders.filter((o) => o.status === "proof_uploaded" || o.status === "awaiting_payment" || o.status === "processing").length;
   const [fxUpdating, setFxUpdating] = useState(false);
   const [boardBusy, setBoardBusy] = useState(false);
 
@@ -470,6 +524,9 @@ export default function AdminDashboard({ onSignOut, authReady }: { onSignOut: ()
               view={tab === "rates" ? lastProfitView : tab}
               disabledFlows={disabled}
               onOpenInsights={() => setTab("insights")}
+              orders={orders}
+              ordersLoaded={ordersLoaded}
+              onOrder={updateOrder}
               rates={rates}
               defaultMargin={margin}
               authReady={authReady}
@@ -867,7 +924,19 @@ export default function AdminDashboard({ onSignOut, authReady }: { onSignOut: ()
                   active ? "bg-primary text-white shadow-[0_6px_16px_-6px_rgba(254,82,0,0.8)]" : "text-muted"
                 }`}
               >
-                <Icon size={20} strokeWidth={active ? 2.4 : 2} />
+                <span className="relative">
+                  <Icon size={20} strokeWidth={active ? 2.4 : 2} />
+                  {id === "add" && needsAction > 0 && (
+                    <motion.span
+                      key={needsAction}
+                      initial={{ scale: 0.4 }}
+                      animate={{ scale: 1 }}
+                      className="absolute -right-2.5 -top-1.5 grid min-w-[17px] place-items-center rounded-full bg-red-500 px-1 font-mono text-[9.5px] font-bold leading-[17px] text-white ring-2 ring-surface"
+                    >
+                      {needsAction}
+                    </motion.span>
+                  )}
+                </span>
                 <span>{label}</span>
               </button>
             );
