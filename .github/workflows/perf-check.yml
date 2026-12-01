@@ -4,11 +4,12 @@ jobs:
   build:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
-        ref: [c4fd47a, cbd9af9]
+        ref: [c4fd47a0210786d22aeb4586774bfc0ea15508f9, cbd9af9b951214cc9c8a33334c2e7d4c5740a01d]
     steps:
       - uses: actions/checkout@v4
-        with: { ref: "${{ matrix.ref }}" }
+        with: { ref: "${{ matrix.ref }}", fetch-depth: 0 }
       - uses: actions/setup-node@v4
         with: { node-version: 20, cache: npm }
       - run: npm ci --no-audit --no-fund
