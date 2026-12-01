@@ -3,10 +3,13 @@ import { buildRates, convertBetween, convertMid, parseRateDoc, type RateRow, typ
 import { isForwardDirection, isMultiplyCorridor, validToCurrencies, CURRENCIES, type CurrencyCode } from "./corridors";
 import { formatRate } from "./format";
 import { DISCOUNT_AMOUNT_USDT, DISCOUNT_THRESHOLD_USDT } from "./promotions";
-import { PAYOUT_METHODS } from "./payout";
+import { PAYOUT_METHODS, mask } from "./payout";
 import {
   PRICE_LOCK_MIN,
   newOrderId,
+  newRequestId,
+  isRequestId,
+  type PublicRequest,
   type AdminOrder,
   type OrderRecipient,
   type OrderStatus,
@@ -17,6 +20,7 @@ import {
  *  from the stored rates — the browser never decides the price. */
 
 const ORDERS = "orders";
+const REQUESTS = "requests";
 const FILES = "orderFiles";
 
 export async function loadServerRates(db: Firestore): Promise<{ rates: RateRow[]; disabled: string[] }> {
@@ -81,49 +85,92 @@ export function quote(from: CurrencyCode, to: CurrencyCode, amount: number, mode
 
 const clip = (v: unknown, n: number) => String(v ?? "").trim().slice(0, n);
 
+/** Recipient from the browser → stored shape. A QR / invoice picture can
+ *  stand in for the account details (only the name is then required). */
+function parseRecipient(to: CurrencyCode, raw: { method?: string; fields?: Record<string, string>; qr?: string } | undefined) {
+  const method = PAYOUT_METHODS[to]?.find((m) => m.id === raw?.method);
+  if (!method) throw new Error("اختار طريقة الاستلام");
+  const qr = raw?.qr ? checkImage(raw.qr) : null;
+  const fields = method.fields.map((f) => ({ key: f.key, label: f.label, value: clip(raw?.fields?.[f.key], 120) }));
+  const missing = fields.filter((f) => !f.value && !(qr && f.key !== "name"));
+  if (missing.length) throw new Error("كمّل بيانات المستلم");
+  const recipient: OrderRecipient = { method: method.id, methodLabel: method.label, fields: fields.filter((f) => f.value) };
+  return { recipient, qr };
+}
+
+function checkSender(raw: { name?: string; phone?: string } | undefined) {
+  const name = clip(raw?.name, 80), phone = clip(raw?.phone, 30);
+  if (name.length < 2 || phone.replace(/\D/g, "").length < 7) throw new Error("اكتب الاسم ورقم واتساب صحيح");
+  return { name, phone };
+}
+
+const n2 = (x: number) => x.toLocaleString("en-US", { maximumFractionDigits: 2 });
+
 export async function createOrder(
   db: Firestore,
   body: {
     from: string;
-    to: string;
-    amount: number;
-    mode: "send" | "receive";
+    to?: string;
+    amount?: number;
+    mode?: "send" | "receive";
     sender: { name: string; phone: string };
-    recipient: { method: string; fields: Record<string, string> };
+    recipient?: { method: string; fields: Record<string, string>; qr?: string };
     note?: string;
+    requestId?: string;
+    ref?: string;
   }
 ): Promise<{ id: string; summary: string }> {
-  const from = body.from as CurrencyCode, to = body.to as CurrencyCode;
-  if (!CURRENCIES[from] || !validToCurrencies(from).some((c) => c.code === to)) throw new Error("المسار غير متاح");
-  const amount = Number(body.amount);
-  if (!(amount > 0) || amount > 1e10) throw new Error("المبلغ غير صحيح");
-  const name = clip(body.sender?.name, 80), phone = clip(body.sender?.phone, 30);
-  if (name.length < 2 || phone.replace(/\D/g, "").length < 7) throw new Error("اكتب اسمك ورقم واتساب صحيح");
+  const from = body.from as CurrencyCode;
+  const sender = checkSender(body.sender);
+  let to = body.to as CurrencyCode;
+  let amount = Number(body.amount);
+  let mode: "send" | "receive" = body.mode === "receive" ? "receive" : "send";
+  let recipient: OrderRecipient;
+  let qr: string | null = null;
+  let requestId: string | null = null;
+  let requestedBy: string | null = null;
 
-  const method = PAYOUT_METHODS[to]?.find((m) => m.id === body.recipient?.method);
-  if (!method) throw new Error("اختار طريقة الاستلام");
-  const fields = method.fields.map((f) => ({ key: f.key, label: f.label, value: clip(body.recipient.fields?.[f.key], 120) }));
-  if (fields.some((f) => !f.value)) throw new Error("كمّل بيانات المستلم");
-  const recipient: OrderRecipient = { method: method.id, methodLabel: method.label, fields };
+  if (body.requestId) {
+    // Family paying a student's request: amount, currency and recipient come from the request
+    if (!isRequestId(body.requestId)) throw new Error("الرابط غير صالح");
+    const rq = await db.collection(REQUESTS).doc(body.requestId).get();
+    if (!rq.exists) throw new Error("الطلب ده ما موجود");
+    const r = rq.data()!;
+    to = r.to;
+    amount = r.amountOut;
+    mode = "receive";
+    recipient = r.recipient;
+    requestId = rq.id;
+    requestedBy = r.requester?.name ?? null;
+    if (r.hasQr) qr = ((await fileDoc(db, rq.id, "qr").get()).data()?.data as string) ?? null;
+  } else {
+    const parsed = parseRecipient(to, body.recipient);
+    recipient = parsed.recipient;
+    qr = parsed.qr;
+  }
+
+  if (!CURRENCIES[from] || !validToCurrencies(from).some((c) => c.code === to)) throw new Error("المسار غير متاح");
+  if (!(amount > 0) || amount > 1e10) throw new Error("المبلغ غير صحيح");
 
   const { rates, disabled } = await loadServerRates(db);
   if (disabled.includes(`${from}>${to}`)) throw new Error("التحويل في الاتجاه ده متوقف مؤقتاً");
-  const q = quote(from, to, amount, body.mode === "receive" ? "receive" : "send", rates);
+  const q = quote(from, to, amount, mode, rates);
   if (!q) throw new Error("ما في سعر للمسار ده حالياً");
 
   const now = new Date();
   const lockedUntil = new Date(now.getTime() + PRICE_LOCK_MIN * 60_000);
+  const ref = clip(body.ref, 24).toUpperCase().replace(/[^A-Z0-9]/g, "") || null;
   // Unique id; retry on the (very unlikely) collision
   for (let i = 0; i < 5; i++) {
     const id = newOrderId();
-    const ref = db.collection(ORDERS).doc(id);
+    const docRef = db.collection(ORDERS).doc(id);
     try {
-      await ref.create({
+      await docRef.create({
         status: "awaiting_payment" as OrderStatus,
         from,
         to,
         ...q,
-        sender: { name, phone },
+        sender,
         recipient,
         note: clip(body.note, 300) || null,
         createdAt: now,
@@ -131,14 +178,87 @@ export async function createOrder(
         history: [{ status: "awaiting_payment", at: now.toISOString() }],
         hasProof: false,
         hasPayout: false,
+        hasQr: !!qr,
+        requestId,
+        requestedBy,
+        ref,
       });
-      const n = (x: number) => x.toLocaleString("en-US", { maximumFractionDigits: 2 });
-      return { id, summary: `${name} — ${n(q.amountIn)} ${from} → ${n(q.amountOut)} ${to}` };
+      if (qr) await fileDoc(db, id, "qr").set({ data: qr, at: now });
+      if (requestId) await db.collection(REQUESTS).doc(requestId).update({ orderId: id, paidBy: sender.name, updatedAt: now });
+      const who = requestedBy ? ` (من الأهل لـ ${requestedBy})` : "";
+      return { id, summary: `${sender.name}${who} — ${n2(q.amountIn)} ${from} → ${n2(q.amountOut)} ${to}` };
     } catch (e) {
       if (i === 4) throw e;
     }
   }
   throw new Error("تعذر إنشاء الطلب");
+}
+
+/** A student asks family to pay: stores who receives and how much. */
+export async function createRequest(
+  db: Firestore,
+  body: {
+    to: string;
+    amount: number;
+    suggestedFrom?: string;
+    requester: { name: string; phone: string };
+    recipient: { method: string; fields: Record<string, string>; qr?: string };
+    message?: string;
+  }
+): Promise<string> {
+  const to = body.to as CurrencyCode;
+  if (!CURRENCIES[to]) throw new Error("العملة غير صحيحة");
+  const amount = Math.round(Number(body.amount) * 100) / 100;
+  if (!(amount > 0) || amount > 1e10) throw new Error("المبلغ غير صحيح");
+  const requester = checkSender(body.requester);
+  const { recipient, qr } = parseRecipient(to, body.recipient);
+  const sf = body.suggestedFrom as CurrencyCode;
+  const suggestedFrom = CURRENCIES[sf] && validToCurrencies(sf).some((c) => c.code === to) ? sf : null;
+  const now = new Date();
+  for (let i = 0; i < 5; i++) {
+    const id = newRequestId();
+    try {
+      await db.collection(REQUESTS).doc(id).create({
+        to,
+        amountOut: amount,
+        suggestedFrom,
+        requester,
+        recipient,
+        message: clip(body.message, 200) || null,
+        hasQr: !!qr,
+        orderId: null,
+        createdAt: now,
+      });
+      if (qr) await fileDoc(db, id, "qr").set({ data: qr, at: now });
+      return id;
+    } catch (e) {
+      if (i === 4) throw e;
+    }
+  }
+  throw new Error("تعذر إنشاء الرابط");
+}
+
+export async function getPublicRequest(db: Firestore, id: string): Promise<PublicRequest | null> {
+  const snap = await db.collection(REQUESTS).doc(id).get();
+  if (!snap.exists) return null;
+  const d = snap.data()!;
+  const f: { key: string; value: string }[] = d.recipient?.fields ?? [];
+  const name = f.find((x) => x.key === "name")?.value ?? d.requester?.name ?? "";
+  const acct = f.find((x) => x.key !== "name" && x.key !== "bank" && x.key !== "network" && x.key !== "university");
+  let orderStatus: OrderStatus | undefined;
+  if (d.orderId) orderStatus = (await db.collection(ORDERS).doc(d.orderId).get()).data()?.status;
+  return {
+    id: snap.id,
+    to: d.to,
+    amountOut: d.amountOut,
+    suggestedFrom: d.suggestedFrom ?? (validToCurrencies("SDG").some((c) => c.code === d.to) ? "SDG" : d.to),
+    requester: { name: String(d.requester?.name ?? "").split(" ")[0] },
+    message: d.message ?? undefined,
+    recipient: { methodLabel: d.recipient?.methodLabel ?? "", name, hint: acct ? mask(acct.value) : d.hasQr ? "QR" : "" },
+    createdAt: iso(d.createdAt),
+    orderId: d.orderId ?? undefined,
+    orderStatus,
+  };
 }
 
 const iso = (v: unknown) =>
@@ -164,6 +284,9 @@ export function toPublic(id: string, d: DocumentData, payAccounts: PublicOrder["
     hasPayout: !!d.hasPayout,
     cancelReason: d.cancelReason ?? undefined,
     payAccounts,
+    hasQr: !!d.hasQr,
+    requestId: d.requestId ?? undefined,
+    requestedBy: d.requestedBy ?? undefined,
   };
 }
 
@@ -177,11 +300,12 @@ export function toAdmin(id: string, d: DocumentData): AdminOrder {
     paidOut: d.paidOut ?? undefined,
     profitUsd: d.profitUsd ?? undefined,
     saleId: d.saleId ?? undefined,
+    ref: d.ref ?? undefined,
   };
 }
 
 export const ordersCol = (db: Firestore) => db.collection(ORDERS);
-export const fileDoc = (db: Firestore, id: string, kind: "proof" | "payout") => db.collection(FILES).doc(`${id}_${kind}`);
+export const fileDoc = (db: Firestore, id: string, kind: "proof" | "payout" | "qr") => db.collection(FILES).doc(`${id}_${kind}`);
 
 /** Validates an uploaded image (data URL, already compressed in the browser). */
 export function checkImage(data: unknown): string {

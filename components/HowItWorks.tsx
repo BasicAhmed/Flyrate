@@ -5,10 +5,10 @@ import { Calculator, MessageCircle, Wallet, BadgeCheck } from "lucide-react";
 import Reveal from "./Reveal";
 
 const STEPS = [
-  { icon: Calculator, title: "احسب", desc: "اختار الممر والمبلغ وشوف السعر والمبلغ اللي حيوصل بالضبط." },
-  { icon: MessageCircle, title: "اطلب في واتساب", desc: "زر «اطلب الآن» يفتح واتساب وتفاصيلك معبّاة تلقائياً." },
-  { icon: Wallet, title: "ادفع", desc: "نأكد طلبك ونرسل لك تفاصيل الدفع من طرفك." },
-  { icon: BadgeCheck, title: "استلم", desc: "المستلم ياخد المبلغ بعملته — في أقل من 30 دقيقة." },
+  { icon: Calculator, title: "احسب", desc: "اختار العملتين والمبلغ — السعر اللي تشوفه هو اللي بتتعامل بيه." },
+  { icon: MessageCircle, title: "اطلب في ثواني", desc: "اختار المستلم من حساباتك المحفوظة، والسعر يتثبّت ليك 30 دقيقة." },
+  { icon: Wallet, title: "ادفع أو خلي أهلك يدفعوا", desc: "حوّل وارفع صورة الإيصال — أو أرسل رابط لأهلك يدفعوا عنك." },
+  { icon: BadgeCheck, title: "تابع واستلم", desc: "تتبع مباشر لحدي ما توصل، مع إيصال التسليم — في أقل من 30 دقيقة." },
 ];
 
 export default function HowItWorks() {

@@ -45,7 +45,7 @@ export default function FloatingWhatsApp() {
           target="_blank"
           rel="noopener noreferrer"
           aria-label="تواصل عبر واتساب"
-          className="btn-whatsapp fixed bottom-5 left-5 z-50 size-14 !rounded-full"
+          className="btn-whatsapp fixed bottom-24 left-4 md:bottom-5 md:left-5 z-50 size-14 !rounded-full"
         >
           <WhatsAppIcon size={28} />
         </motion.a>

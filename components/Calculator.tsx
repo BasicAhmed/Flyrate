@@ -28,6 +28,7 @@ import { whatsappLink } from "@/lib/whatsapp";
 import WhatsAppIcon from "./WhatsAppIcon";
 import { useLiveRates } from "./LiveRates";
 import Checkout from "./Checkout";
+import { captureRef, takeRepeat, type RepeatOrder } from "@/lib/customer";
 
 type Mode = "send" | "receive";
 
@@ -385,7 +386,27 @@ export default function Calculator(props: { rates: RateRow[]; disabledFlows?: st
     setMode(target);
   }
 
-  const closeCheckout = useCallback(() => setCheckout(false), []);
+  const closeCheckout = useCallback(() => {
+    setCheckout(false);
+    setPreset(null);
+  }, []);
+  const [preset, setPreset] = useState<RepeatOrder["recipient"] | null>(null);
+
+  // "Repeat order" from /me, and ambassador ?ref= links
+  useEffect(() => {
+    captureRef();
+    const r = takeRepeat();
+    if (!r || !CURRENCIES[r.from]) return;
+    setFromCode(r.from);
+    setToCode(r.to);
+    setMode("send");
+    setAmount(fmt(r.amount));
+    setPreset(r.recipient ?? null);
+    setTimeout(() => {
+      document.getElementById("calculator")?.scrollIntoView({ behavior: "smooth" });
+      setCheckout(true);
+    }, 350);
+  }, []);
   function orderNow() {
     if (!rate || !toCurrency) return;
     if (flowPaused) {
@@ -550,15 +571,51 @@ export default function Calculator(props: { rates: RateRow[]; disabledFlows?: st
   };
 
   return (
-    <section id="calculator" className="scroll-mt-16 overflow-x-clip py-14 sm:py-20">
-      <div className="container-page">
-        <div className="mx-auto max-w-xl text-center">
-          <p className="eyebrow">الحاسبة</p>
-          <h2 className="section-heading mt-3">احسبها في ثانية</h2>
-          <p className="mt-3 text-muted">اكتب المبلغ اللي حترسله أو اللي عاوزه يوصل — السعر اللي تشوفه هو اللي تتعامل بيه.</p>
+    <section id="calculator" className="relative scroll-mt-16 overflow-x-clip pb-12 pt-5 sm:pt-10 lg:pb-20">
+      {/* ambient background */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 bg-grid-fade" />
+      <div aria-hidden className="pointer-events-none absolute -right-40 -top-10 size-[30rem] animate-drift rounded-full bg-primary/15 blur-3xl" />
+      <div className="container-page relative grid items-center gap-8 lg:grid-cols-[1fr_minmax(0,34rem)] lg:gap-14">
+        {/* Copy */}
+        <div className="text-center lg:text-right">
+          <p className="inline-flex items-center gap-2 rounded-full border border-border bg-surface/70 px-3 py-1 text-[11px] font-medium text-muted backdrop-blur">
+            <span className="relative flex size-2">
+              <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-500 opacity-75" />
+              <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
+            </span>
+            أسعار مباشرة · بدون رسوم · بتوصل في دقائق
+          </p>
+          <h1 className="mt-3 font-display text-[30px] font-bold leading-[1.2] tracking-tight text-ink sm:text-5xl lg:text-[56px]">
+            <span className="inline-block animate-word-in">حوّل قروشك</span>{" "}
+            <span className="inline-block animate-word-in bg-brand-gradient bg-clip-text text-transparent [animation-delay:.12s]">بأحسن سعر</span>
+          </h1>
+          <p className="mx-auto mt-3 hidden max-w-lg text-lg leading-relaxed text-muted sm:block lg:mx-0">
+            احسب، اطلب في ثواني، وتابع قروشك لحدي ما توصل. وكمان تقدر ترسل رابط لأهلك يدفعوا ليك من السودان أو أي مكان.
+          </p>
+          <ul className="mt-8 hidden gap-3 lg:grid">
+            {[
+              { t: "اطلب من أهلك برابط", s: "يدفعوا بعملتهم — وانت تتابع لحدي ما توصلك", e: "💛" },
+              { t: "السعر مثبّت 30 دقيقة", s: "اللي تشوفه هو اللي بتستلمه", e: "🔒" },
+              { t: "تتبع مباشر وإيصال تسليم", s: "كل خطوة قدامك، من الدفع للوصول", e: "📍" },
+            ].map((x, i) => (
+              <motion.li
+                key={x.t}
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.3 + i * 0.1 }}
+                className="flex items-center gap-3 rounded-2xl border border-border/70 bg-surface/70 p-3 backdrop-blur"
+              >
+                <span className="grid size-11 place-items-center rounded-xl bg-primary/10 text-xl">{x.e}</span>
+                <span>
+                  <span className="block text-[15px] font-bold text-ink">{x.t}</span>
+                  <span className="block text-[13px] text-muted">{x.s}</span>
+                </span>
+              </motion.li>
+            ))}
+          </ul>
         </div>
 
-        <div className="relative mx-auto mt-8 max-w-xl">
+        <div className="relative mx-auto w-full max-w-xl">
           <div aria-hidden className="absolute -inset-8 -z-10 rounded-[3rem] bg-primary/10 blur-3xl" />
 
           {/* Popular routes */}
@@ -810,6 +867,7 @@ export default function Calculator(props: { rates: RateRow[]; disabledFlows?: st
           amountReceived={finalAmountReceived}
           discount={discountBonus}
           rateLine={rateLine}
+          preset={preset}
         />
       )}
     </section>

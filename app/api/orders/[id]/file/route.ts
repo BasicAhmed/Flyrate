@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
-import { isOrderId } from "@/lib/ordersCore";
+import { isOrderId, isRequestId } from "@/lib/ordersCore";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 /** Public (by order id): the payment or payout receipt image. */
 export async function GET(request: Request, { params }: { params: { id: string } }) {
-  const kind = new URL(request.url).searchParams.get("kind") === "payout" ? "payout" : "proof";
-  if (!isOrderId(params.id)) return NextResponse.json({ error: "not found" }, { status: 404 });
+  const k = new URL(request.url).searchParams.get("kind");
+  const kind = k === "payout" ? "payout" : k === "qr" ? "qr" : "proof";
+  if (!isOrderId(params.id) && !(kind === "qr" && isRequestId(params.id))) return NextResponse.json({ error: "not found" }, { status: 404 });
   try {
     const [{ getAdminDb }, s] = await Promise.all([import("@/lib/firebaseAdmin"), import("@/lib/ordersServer")]);
     const snap = await s.fileDoc(getAdminDb(), params.id, kind).get();

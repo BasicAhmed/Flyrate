@@ -4,14 +4,34 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import { Menu, X } from "lucide-react";
 import ThemeToggle from "./ThemeToggle";
+import { ReceiptText } from "lucide-react";
+import { CUSTOMER_EVENT, getOrderIds, getRequestIds } from "@/lib/customer";
+
+/** "طلباتي" — shows once this device has an order or a family link. */
+function MyOrdersLink() {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    const sync = () => setN(getOrderIds().length + getRequestIds().length);
+    sync();
+    window.addEventListener(CUSTOMER_EVENT, sync);
+    return () => window.removeEventListener(CUSTOMER_EVENT, sync);
+  }, []);
+  if (!n) return null;
+  return (
+    <a href="/me" className="flex items-center gap-1.5 rounded-full bg-surface2 px-3 py-1.5 text-[13px] font-bold text-ink ring-1 ring-border/70">
+      <ReceiptText size={15} className="text-primary" /> طلباتي
+    </a>
+  );
+}
 
 const LINKS = [
-  { href: "#calculator", label: "الحاسبة" },
-  { href: "#how", label: "كيف تعمل" },
-  { href: "#rates", label: "الأسعار" },
-  { href: "#why", label: "لماذا FlyRate" },
-  { href: "#faq", label: "الأسئلة الشائعة" },
-  { href: "#contact", label: "تواصل معنا" },
+  { href: "/#calculator", label: "الحاسبة" },
+  { href: "/#family", label: "اطلب من أهلك" },
+  { href: "/#how", label: "كيف تعمل" },
+  { href: "/#rates", label: "الأسعار" },
+  { href: "/#why", label: "لماذا FlyRate" },
+  { href: "/#faq", label: "الأسئلة الشائعة" },
+  { href: "/#contact", label: "تواصل معنا" },
 ];
 
 export default function Nav() {
@@ -32,7 +52,7 @@ export default function Nav() {
       }`}
     >
       <nav className="container-page flex h-16 items-center justify-between">
-        <a href="#top" className="flex items-center gap-2">
+        <a href="/" className="flex items-center gap-2">
           <Image src="/logo-icon.png" alt="FlyRate" width={36} height={30} className="h-8 w-auto" priority />
           <span className="font-display text-lg font-bold tracking-tight text-ink" dir="ltr">
             Fly<span className="text-primary">Rate</span>
@@ -52,9 +72,10 @@ export default function Nav() {
         </div>
 
         <div className="hidden items-center gap-3 md:flex">
+          <MyOrdersLink />
           <ThemeToggle />
           <a
-            href="#calculator"
+            href="/#calculator"
             className="rounded-full bg-primary px-5 py-2 text-sm font-semibold text-bg transition-transform hover:scale-[1.03]"
           >
             اطلب الآن
@@ -62,6 +83,7 @@ export default function Nav() {
         </div>
 
         <div className="flex items-center gap-2 md:hidden">
+          <MyOrdersLink />
           <ThemeToggle />
           <button
             aria-label="فتح القائمة"
@@ -87,7 +109,7 @@ export default function Nav() {
               </a>
             ))}
             <a
-              href="#calculator"
+              href="/#calculator"
               onClick={() => setOpen(false)}
               className="mt-2 rounded-full bg-primary px-5 py-3 text-center text-sm font-semibold text-bg"
             >

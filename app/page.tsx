@@ -1,7 +1,8 @@
 import { getRates } from "@/lib/rates";
 import { getDisabledFlows } from "@/lib/flows";
 import Nav from "@/components/Nav";
-import Hero from "@/components/Hero";
+import FamilyBand from "@/components/FamilyBand";
+import StickyOrderBar from "@/components/StickyOrderBar";
 import RateTicker from "@/components/RateTicker";
 import RatesTable from "@/components/RatesTable";
 import Calculator from "@/components/Calculator";
@@ -23,10 +24,10 @@ export default async function Home() {
   return (
     <LiveRatesProvider initialRates={rates} initialFlows={disabledFlows}>
       <Nav />
-      <Hero rates={rates} disabledFlows={disabledFlows} />
       <Calculator rates={rates} disabledFlows={disabledFlows} />
       <RateTicker rates={rates} />
       <HowItWorks />
+      <FamilyBand />
       <RatesTable rates={rates} disabledFlows={disabledFlows} />
       <WhyChoose />
       <Reviews />
@@ -35,6 +36,7 @@ export default async function Home() {
       <CTABand />
       <Footer />
       <FloatingWhatsApp />
+      <StickyOrderBar />
     </LiveRatesProvider>
   );
 }

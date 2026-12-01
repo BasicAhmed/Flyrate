@@ -29,7 +29,7 @@ export const fetchPayAccounts = () => call<{ byCurrency: PayAccounts }>("/api/ad
 export const savePayAccounts = (byCurrency: PayAccounts) =>
   call<{ byCurrency: PayAccounts }>("/api/admin/pay-accounts", { byCurrency }).then((d) => d.byCurrency);
 
-export async function fetchOrderImage(id: string, kind: "proof" | "payout"): Promise<string | null> {
+export async function fetchOrderImage(id: string, kind: "proof" | "payout" | "qr"): Promise<string | null> {
   const r = await fetch(`/api/orders/${id}/file?kind=${kind}`, { cache: "no-store" });
   if (!r.ok) return null;
   const j = await r.json().catch(() => null);

@@ -167,7 +167,10 @@ export default function OrdersPanel({
                     </div>
                     <div className="mt-2 flex items-center justify-between gap-2">
                       <span className="truncate text-[14px] font-bold text-ink">{o.sender.name}</span>
-                      <span className="font-mono text-[11px] text-subtle" dir="ltr">#{o.id}</span>
+                      <span className="flex items-center gap-1.5 font-mono text-[11px] text-subtle" dir="ltr">
+                        {o.hasQr && <span className="rounded bg-primary/10 px-1 text-[9.5px] font-bold text-primary">QR</span>}
+                        {o.requestedBy && <span>💛</span>}#{o.id}
+                      </span>
                     </div>
                     <div className="mt-1 flex items-center justify-between gap-2">
                       <span className="font-mono text-[13px] font-semibold text-muted" dir="ltr">
@@ -228,6 +231,7 @@ function OrderSheet({
   onError: (m: string) => void;
 }) {
   const [proof, setProof] = useState<string | null>(null);
+  const [qr, setQr] = useState<string | null>(null);
   const [proofLoading, setProofLoading] = useState(false);
   const [zoom, setZoom] = useState<string | null>(null);
   const [paid, setPaid] = useState("");
@@ -240,11 +244,13 @@ function OrderSheet({
 
   useEffect(() => {
     setProof(null);
+    setQr(null);
     setPayout(null);
     setCancelOpen(false);
     setReason("");
     if (!o) return;
     setPaid(String(o.paidOut ?? o.amountOut));
+    if (o.hasQr) fetchOrderImage(o.id, "qr").then(setQr);
     if (o.hasProof) {
       setProofLoading(true);
       fetchOrderImage(o.id, "proof")
@@ -341,6 +347,17 @@ function OrderSheet({
               {o.discountOut > 0 && <p className="mt-2 text-[11px] text-white/85">🎁 شامل خصم {fmt(o.discountOut)} {o.to}</p>}
             </div>
 
+            {(o.requestedBy || o.ref) && (
+              <div className="flex flex-wrap gap-2">
+                {o.requestedBy && (
+                  <span className="rounded-full bg-emerald-500/12 px-3 py-1.5 text-[12px] font-bold text-emerald-600 dark:text-emerald-400">
+                    💛 دفعة من الأهل — طلبها {o.requestedBy}
+                  </span>
+                )}
+                {o.ref && <span className="rounded-full bg-sky-500/12 px-3 py-1.5 font-mono text-[12px] font-bold text-sky-600">ref: {o.ref}</span>}
+              </div>
+            )}
+
             {/* Recipient */}
             <div className="card divide-y divide-border p-0">
               <div className="flex items-center justify-between px-4 py-2.5">
@@ -356,6 +373,17 @@ function OrderSheet({
                   <CopyChip text={f.value} />
                 </div>
               ))}
+              {o.hasQr && (
+                <div className="px-4 py-3">
+                  <p className="mb-2 text-[11px] text-subtle">QR / فاتورة المستلم</p>
+                  {qr ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={qr} alt="QR" onClick={() => setZoom(qr)} className="max-h-60 w-full cursor-zoom-in rounded-2xl bg-white object-contain" />
+                  ) : (
+                    <div className="h-32 animate-pulse rounded-2xl bg-surface2" />
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Sender */}

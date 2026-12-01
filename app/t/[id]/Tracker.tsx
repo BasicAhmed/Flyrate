@@ -26,6 +26,7 @@ import { STATUS_LABEL, type OrderStatus, type PublicOrder } from "@/lib/ordersCo
 import { compressImage } from "@/lib/imageCompress";
 import { whatsappLink } from "@/lib/whatsapp";
 import WhatsAppIcon from "@/components/WhatsAppIcon";
+import { addOrderId } from "@/lib/customer";
 
 const fmt = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
 const STEPS: { s: OrderStatus; label: string; sub: string; icon: typeof Check }[] = [
@@ -92,6 +93,7 @@ export default function Tracker({ id }: { id: string }) {
 
   useEffect(() => {
     setIsNew(new URLSearchParams(location.search).get("new") === "1");
+    addOrderId(id);
     load();
     const i = setInterval(() => document.visibilityState === "visible" && load(), 8000);
     return () => clearInterval(i);
@@ -215,6 +217,9 @@ export default function Tracker({ id }: { id: string }) {
             <div className="font-mono text-2xl font-extrabold" dir="ltr">{fmt(order.amountOut)} {order.to} {toC.flag}</div>
           </div>
         </div>
+        {order.requestedBy && (
+          <p className="relative mt-3 text-[12px] font-semibold text-white/90">💛 دفعة من الأهل لـ {order.requestedBy}</p>
+        )}
         <div className="relative mt-4 flex items-center justify-between rounded-2xl bg-black/15 px-3 py-2 text-xs">
           <span className="font-mono" dir="ltr">{order.rateLine}</span>
           <span className="font-mono font-bold" dir="ltr">#{order.id}</span>
@@ -404,9 +409,9 @@ function Shell({ children }: { children: React.ReactNode }) {
             <Image src="/logo-icon.png" alt="FlyRate" width={28} height={28} className="rounded-lg" />
             <span className="text-sm font-extrabold text-ink">FlyRate</span>
           </Link>
-          <span className="flex items-center gap-1 text-[11px] font-semibold text-muted">
-            <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" /> تتبّع آمن
-          </span>
+          <Link href="/me" className="flex items-center gap-1.5 rounded-full bg-surface2 px-3 py-1.5 text-[12px] font-bold text-ink ring-1 ring-border/70">
+            <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" /> طلباتي
+          </Link>
         </div>
       </header>
       <div className="mx-auto max-w-lg px-4 pt-5">{children}</div>

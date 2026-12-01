@@ -38,6 +38,9 @@ export interface PublicOrder {
   hasPayout: boolean;
   cancelReason?: string;
   payAccounts: { label: string; details: string }[];
+  hasQr?: boolean;
+  requestId?: string; // paid by family through a request link
+  requestedBy?: string; // who asked (the student)
 }
 
 /** Extra fields only the admin sees. */
@@ -49,6 +52,7 @@ export interface AdminOrder extends PublicOrder {
   paidOut?: number;
   profitUsd?: number;
   saleId?: string;
+  ref?: string; // ambassador / referral code
 }
 
 export const PRICE_LOCK_MIN = 30;
@@ -56,3 +60,20 @@ export const PRICE_LOCK_MIN = 30;
 const ALPH = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 export const newOrderId = () => "FR" + Array.from({ length: 7 }, () => ALPH[Math.floor(Math.random() * ALPH.length)]).join("");
 export const isOrderId = (s: string) => /^FR[2-9A-HJ-NP-Z]{7}$/.test(s);
+
+export const newRequestId = () => "RQ" + Array.from({ length: 7 }, () => ALPH[Math.floor(Math.random() * ALPH.length)]).join("");
+export const isRequestId = (s: string) => /^RQ[2-9A-HJ-NP-Z]{7}$/.test(s);
+
+/** What a parent sees when they open a "pay for me" link. */
+export interface PublicRequest {
+  id: string;
+  to: import("./corridors").CurrencyCode;
+  amountOut: number;
+  suggestedFrom: import("./corridors").CurrencyCode;
+  requester: { name: string };
+  message?: string;
+  recipient: { methodLabel: string; name: string; hint: string };
+  createdAt: string;
+  orderId?: string;
+  orderStatus?: OrderStatus;
+}

@@ -35,7 +35,17 @@ export const PAYOUT_METHODS: Record<CurrencyCode, PayoutMethod[]> = {
   ],
   MYR: [
     { id: "bank", label: "تحويل بنكي", fields: [NAME, BANK, { key: "account", label: "رقم الحساب", ltr: true, inputMode: "numeric" }] },
-    { id: "duitnow", label: "DuitNow", fields: [NAME, { key: "duitnow", label: "رقم الموبايل أو DuitNow ID", placeholder: "01xxxxxxxx", ltr: true }] },
+    { id: "duitnow", label: "DuitNow", hint: "أو ارفع صورة DuitNow QR بدل الرقم", fields: [NAME, { key: "duitnow", label: "رقم الموبايل أو DuitNow ID", placeholder: "01xxxxxxxx", ltr: true }] },
+    {
+      id: "fees",
+      label: "رسوم الجامعة",
+      hint: "بندفع الرسوم مباشرة لحساب الجامعة — ارفع الفاتورة أو QR الدفع",
+      fields: [
+        { key: "name", label: "اسم الطالب", placeholder: "كما في الجامعة" },
+        { key: "university", label: "الجامعة", placeholder: "MMU / UPM / UIA…" },
+        { key: "studentId", label: "الرقم الجامعي", ltr: true },
+      ],
+    },
   ],
   ZAR: [
     {
@@ -61,3 +71,12 @@ export const PAYOUT_METHODS: Record<CurrencyCode, PayoutMethod[]> = {
   ],
   USD: [{ id: "other", label: "حسب الاتفاق", fields: [NAME, { key: "details", label: "تفاصيل الاستلام" }] }],
 };
+
+/** Methods where a QR / invoice picture can replace the account number. */
+export const QR_FRIENDLY = new Set(["duitnow", "fees", "bankak", "instapay", "wallet", "binance", "bank"]);
+
+/** Hides most of an account number: "1234567890" → "•••• 7890". */
+export function mask(v: string) {
+  const t = v.replace(/\s/g, "");
+  return t.length <= 5 ? t : "•••• " + t.slice(-4);
+}
