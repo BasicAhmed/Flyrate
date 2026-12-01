@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Ban,
-  Bell,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -25,6 +24,7 @@ import { fetchOrderImage, fetchPayAccounts, orderAction, savePayAccounts, type P
 import { compressImage } from "@/lib/imageCompress";
 import { formatRelativeTime } from "@/lib/relativeTime";
 import type { SaleEntry } from "@/lib/sales";
+import PushCard from "./PushCard";
 
 const fmt = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
 const usd = (n: number) => `${n < 0 ? "-" : ""}$${Math.abs(n).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
@@ -68,10 +68,6 @@ export default function OrdersPanel({
 }) {
   const [filter, setFilter] = useState<Filter>("active");
   const [openId, setOpenId] = useState<string | null>(null);
-  const [notif, setNotif] = useState<NotificationPermission | "na">("na");
-  useEffect(() => {
-    setNotif(typeof Notification === "undefined" ? "na" : Notification.permission);
-  }, []);
 
   const counts = useMemo(() => {
     const c: Record<string, number> = { active: 0, all: orders.length };
@@ -114,20 +110,7 @@ export default function OrdersPanel({
         ))}
       </div>
 
-      {notif === "default" && (
-        <button
-          onClick={() => Notification.requestPermission().then(setNotif)}
-          className="card flex w-full items-center gap-3 p-3 text-right"
-        >
-          <span className="grid h-9 w-9 place-items-center rounded-xl bg-primary/10 text-primary">
-            <Bell size={17} />
-          </span>
-          <span className="flex-1">
-            <span className="block text-[13px] font-bold text-ink">فعّل تنبيهات الطلبات</span>
-            <span className="block text-[11px] text-muted">بنرن ونرسل إشعار أول ما يجي طلب أو إيصال</span>
-          </span>
-        </button>
-      )}
+      <PushCard onError={onError} />
 
       {/* Filters */}
       <div className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4">

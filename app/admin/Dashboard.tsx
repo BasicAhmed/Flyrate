@@ -160,14 +160,6 @@ export default function AdminDashboard({ onSignOut, authReady }: { onSignOut: ()
           );
           if (fresh.length) {
             ding();
-            if (typeof Notification !== "undefined" && Notification.permission === "granted" && document.visibilityState !== "visible") {
-              const o = fresh[0];
-              new Notification(o.status === "proof_uploaded" ? "إيصال جديد 🧾" : "طلب جديد ✈️", {
-                body: `${o.sender.name} — ${o.amountIn.toLocaleString("en-US")} ${o.from} → ${o.to}`,
-                icon: "/icon.png",
-                tag: o.id,
-              });
-            }
           }
         }
         seen.current = new Map(list.map((o) => [o.id, o.status]));

@@ -92,7 +92,7 @@ export async function createOrder(
     recipient: { method: string; fields: Record<string, string> };
     note?: string;
   }
-): Promise<string> {
+): Promise<{ id: string; summary: string }> {
   const from = body.from as CurrencyCode, to = body.to as CurrencyCode;
   if (!CURRENCIES[from] || !validToCurrencies(from).some((c) => c.code === to)) throw new Error("المسار غير متاح");
   const amount = Number(body.amount);
@@ -132,7 +132,8 @@ export async function createOrder(
         hasProof: false,
         hasPayout: false,
       });
-      return id;
+      const n = (x: number) => x.toLocaleString("en-US", { maximumFractionDigits: 2 });
+      return { id, summary: `${name} — ${n(q.amountIn)} ${from} → ${n(q.amountOut)} ${to}` };
     } catch (e) {
       if (i === 4) throw e;
     }
