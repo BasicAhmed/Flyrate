@@ -43,6 +43,7 @@ import { refreshSite } from "@/lib/refreshSite";
 import { getRateHistory } from "@/lib/rateHistory";
 import { BOARD_PAIRS, buildBoard, createDailyBoardBlob } from "@/lib/dailyBoard";
 import ProfitTab, { type View as ProfitView } from "./ProfitTab";
+import SmartPricingCard from "./SmartPricingCard";
 import { fetchAdminOrders, ding } from "@/lib/ordersAdmin";
 import type { AdminOrder } from "@/lib/ordersCore";
 import ThemeToggle from "@/components/ThemeToggle";
@@ -149,18 +150,28 @@ export default function AdminDashboard({ onSignOut, authReady }: { onSignOut: ()
   useEffect(() => {
     if (!authReady) return;
     let alive = true;
+    let lastAt: string | null = null;
+    let lastFull = 0;
+    let current: AdminOrder[] = [];
     const tick = async () => {
       try {
-        const list = await fetchAdminOrders();
+        // Full list on open and every 10 min; in between only what changed
+        const full = !lastAt || Date.now() - lastFull > 10 * 60_000;
+        const since = full ? undefined : new Date(new Date(lastAt!).getTime() - 5000).toISOString();
+        const { orders: got, at } = await fetchAdminOrders(since);
         if (!alive) return;
+        lastAt = at;
+        if (full) lastFull = Date.now();
+        const byId = new Map((full ? [] : current).map((o) => [o.id, o]));
+        for (const o of got) byId.set(o.id, o);
+        const list = [...byId.values()].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+        current = list;
         const prev = seen.current;
         if (prev) {
           const fresh = list.filter(
             (o) => (!prev.has(o.id) && o.status === "awaiting_payment") || (o.status === "proof_uploaded" && prev.get(o.id) !== "proof_uploaded")
           );
-          if (fresh.length) {
-            ding();
-          }
+          if (fresh.length) ding();
         }
         seen.current = new Map(list.map((o) => [o.id, o.status]));
         setOrders(list);
@@ -557,6 +568,16 @@ export default function AdminDashboard({ onSignOut, authReady }: { onSignOut: ()
                 {boardBusy ? "جارٍ تجهيز الصورة…" : "صورة أسعار اليوم للواتساب"}
               </button>
             </div>
+
+            <SmartPricingCard
+              authReady={authReady}
+              onError={setSaveError}
+              onChanged={() =>
+                getRatesWithMargin()
+                  .then(({ rates }) => setRates(rates))
+                  .catch(() => {})
+              }
+            />
 
             {/* Settings + flows */}
             <div className="card group-list overflow-hidden p-0">

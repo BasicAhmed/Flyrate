@@ -32,15 +32,15 @@ export async function POST(request: Request, { params }: { params: { id: string 
       const push = (st: OrderStatus) => [...(d.history ?? []), { status: st, at: nowIso }];
 
       if (body.action === "confirm") {
-        tx.update(ref, { status: "processing", history: push("processing") });
+        tx.update(ref, { status: "processing", history: push("processing"), updatedAt: new Date() });
         return { sale: null };
       }
       if (body.action === "cancel") {
-        tx.update(ref, { status: "cancelled", cancelReason: String(body.reason ?? "").slice(0, 200) || null, history: push("cancelled") });
+        tx.update(ref, { status: "cancelled", cancelReason: String(body.reason ?? "").slice(0, 200) || null, history: push("cancelled"), updatedAt: new Date() });
         return { sale: null };
       }
       if (body.action === "reopen") {
-        tx.update(ref, { status: "awaiting_payment", cancelReason: null, history: push("awaiting_payment") });
+        tx.update(ref, { status: "awaiting_payment", cancelReason: null, history: push("awaiting_payment"), updatedAt: new Date() });
         return { sale: null };
       }
       if (body.action === "complete") {
@@ -73,6 +73,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
           saleId: saleRef.id,
           hasPayout: !!body.payoutImage || !!d.hasPayout,
           history: push("delivered"),
+          updatedAt: new Date(),
         });
         return { sale: { ...sale, id: saleRef.id, createdAt: nowIso } };
       }

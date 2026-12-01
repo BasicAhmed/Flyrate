@@ -34,6 +34,8 @@ export interface RateRow {
   rate: number; // marketPrice adjusted by the profit margin — what customers see/get
   marginPercent: number; // the margin actually applied to this flow (override or global default)
   marginOverride?: number; // set only if this flow (direction) has its own margin; absent = global default
+  smartAdj?: number; // smart-pricing nudge, already included in marginPercent
+  smartWhy?: string[]; // why smart pricing nudged it (admin only)
   updatedAt: string | null;
   sdgSource?: SdgSourceDetail;
 }
@@ -78,11 +80,13 @@ function rowsForPair(
   overrides: FlowMargins,
   updatedAt: string | null,
   sdgSource?: SdgSourceDetail,
-  sides: PairSides = {}
+  sides: PairSides = {},
+  smart?: SmartAdj
 ): RateRow[] {
   const shared = { marketPrice, ...sides, updatedAt, sdgSource };
-  const fwd = overrides.forward ?? defaultMargin;
-  const rev = overrides.reverse ?? defaultMargin;
+  const fAdj = smart?.forward ?? 0, rAdj = smart?.reverse ?? 0;
+  const fwd = Math.round(((overrides.forward ?? defaultMargin) + fAdj) * 100) / 100;
+  const rev = Math.round(((overrides.reverse ?? defaultMargin) + rAdj) * 100) / 100;
   return [
     {
       from,
@@ -90,6 +94,7 @@ function rowsForPair(
       ...shared,
       marginPercent: fwd,
       marginOverride: overrides.forward,
+      ...(fAdj ? { smartAdj: fAdj, smartWhy: smart?.whyForward } : {}),
       rate: computeRate(from, to, marketPrice, fwd, sides),
     },
     {
@@ -98,6 +103,7 @@ function rowsForPair(
       ...shared,
       marginPercent: rev,
       marginOverride: overrides.reverse,
+      ...(rAdj ? { smartAdj: rAdj, smartWhy: smart?.whyReverse } : {}),
       rate: computeRate(to, from, marketPrice, rev, sides),
     },
   ];
@@ -111,7 +117,15 @@ function seedRows(defaultMargin: number): RateRow[] {
   });
 }
 
+export interface SmartAdj {
+  forward?: number;
+  reverse?: number;
+  whyForward?: string[];
+  whyReverse?: string[];
+}
+
 export interface StoredPair extends PairSides {
+  smart?: SmartAdj;
   marketPrice: number;
   flowMargins: FlowMargins;
   updatedAt: string | null;
@@ -132,6 +146,14 @@ export function parseRateDoc(id: string, data: DocumentData): StoredPair {
       forward: num(fm[`${a}>${b}`]) ?? legacy,
       reverse: num(fm[`${b}>${a}`]) ?? legacy,
     },
+    smart: data.smartAdj
+      ? {
+          forward: num(data.smartAdj[`${a}>${b}`]),
+          reverse: num(data.smartAdj[`${b}>${a}`]),
+          whyForward: data.smartWhy?.[`${a}>${b}`],
+          whyReverse: data.smartWhy?.[`${b}>${a}`],
+        }
+      : undefined,
     marketPrice: data.marketPrice,
     buyPrice: typeof data.buyPrice === "number" ? data.buyPrice : undefined,
     sellPrice: typeof data.sellPrice === "number" ? data.sellPrice : undefined,
@@ -163,7 +185,8 @@ export function buildRates(map: Map<string, StoredPair>, defaultMargin: number):
       entry?.flowMargins ?? {},
       entry?.updatedAt ?? null,
       entry?.sdgSource,
-      hasStored ? { buyPrice: entry!.buyPrice, sellPrice: entry!.sellPrice } : {}
+      hasStored ? { buyPrice: entry!.buyPrice, sellPrice: entry!.sellPrice } : {},
+      entry?.smart
     );
   });
 }

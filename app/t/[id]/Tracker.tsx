@@ -136,10 +136,20 @@ export default function Tracker({ id }: { id: string }) {
     } catch {}
   }, [id]);
 
+  // Poll fast only while we're working on it; stop once it's finished
+  const statusRef = useRef<OrderStatus | null>(null);
+  statusRef.current = order?.status ?? null;
   useEffect(() => {
     addOrderId(id);
     load();
-    const i = setInterval(() => document.visibilityState === "visible" && load(), 8000);
+    let n = 0;
+    const i = setInterval(() => {
+      const st = statusRef.current;
+      if (document.visibilityState !== "visible" || st === "delivered" || st === "cancelled") return;
+      n++;
+      if (st === "awaiting_payment" && n % 3) return; // every 15s while waiting for the customer
+      load();
+    }, 5000);
     const onVis = () => document.visibilityState === "visible" && load();
     document.addEventListener("visibilitychange", onVis);
     return () => {

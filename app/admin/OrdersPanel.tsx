@@ -18,7 +18,9 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import { CURRENCIES, FROM_CURRENCIES } from "@/lib/corridors";
+import { CURRENCIES, FROM_CURRENCIES, isForwardDirection, isMultiplyCorridor } from "@/lib/corridors";
+import { convertMid } from "@/lib/rateMath";
+import type { RateRow } from "@/lib/rates";
 import { STATUS_LABEL, type AdminOrder, type OrderStatus } from "@/lib/ordersCore";
 import { fetchOrderImage, fetchPayAccounts, orderAction, savePayAccounts, type PayAccounts } from "@/lib/ordersAdmin";
 import { compressImage } from "@/lib/imageCompress";
@@ -51,8 +53,20 @@ const isActive = (s: OrderStatus) => s !== "delivered" && s !== "cancelled";
 /** Profit if paid exactly what the customer was quoted. */
 const expectedProfit = (o: AdminOrder) => (o.atBinanceOut - (o.paidOut ?? o.amountOut)) * (o.toUsd || 0);
 
+/** Profit if you pay it out now at today's Binance price (prices move after the 30-min lock). */
+function liveProfit(o: AdminOrder, rates: RateRow[]): number | undefined {
+  if (o.status === "delivered" || o.status === "cancelled") return undefined;
+  const row = rates.find((r) => r.from === o.from && r.to === o.to);
+  if (!row) return undefined;
+  const base = isForwardDirection(o.from, o.to) ? row.buyPrice ?? row.marketPrice : row.sellPrice ?? row.marketPrice;
+  const atNow = isMultiplyCorridor(o.from, o.to) ? o.amountIn * base : o.amountIn / base;
+  const toUsd = o.to === "USD" || o.to === "USDT" ? 1 : convertMid(1, o.to, "USDT", rates);
+  return toUsd ? Math.round((atNow - o.amountOut) * toUsd * 100) / 100 : undefined;
+}
+
 export default function OrdersPanel({
-  orders,
+  orders: rawOrders,
+  rates = [],
   loaded,
   today,
   onOrder,
@@ -60,12 +74,14 @@ export default function OrdersPanel({
   onError,
 }: {
   orders: AdminOrder[];
+  rates?: RateRow[];
   loaded: boolean;
   today: string;
   onOrder: (o: AdminOrder) => void;
   onSale: (s: SaleEntry) => void;
   onError: (m: string) => void;
 }) {
+  const orders = useMemo(() => rawOrders.map((o) => ({ ...o, liveProfitUsd: liveProfit(o, rates) })), [rawOrders, rates]);
   const [filter, setFilter] = useState<Filter>("active");
   const [openId, setOpenId] = useState<string | null>(null);
 
@@ -150,7 +166,7 @@ export default function OrdersPanel({
         <motion.ul layout className="space-y-2">
           <AnimatePresence initial={false}>
             {list.map((o) => {
-              const p = expectedProfit(o);
+              const p = o.liveProfitUsd ?? expectedProfit(o);
               return (
                 <motion.li
                   key={o.id}
@@ -345,6 +361,13 @@ function OrderSheet({
                 </div>
               </div>
               {o.discountOut > 0 && <p className="mt-2 text-[11px] text-white/85">🎁 شامل خصم {fmt(o.discountOut)} {o.to}</p>}
+              {o.liveProfitUsd !== undefined && (
+                <p className="mt-2 rounded-xl bg-black/20 px-3 py-1.5 text-[11.5px]">
+                  {o.liveProfitUsd >= expectedProfit(o) ? "📈" : "📉"} لو حوّلت هسي بسعر بايننس الحالي: ربح{" "}
+                  <b className="font-mono" dir="ltr">{usd(o.liveProfitUsd)}</b>
+                  {o.liveProfitUsd < expectedProfit(o) - 0.5 && " — السعر اتحرك ضدك، حوّل بسرعة"}
+                </p>
+              )}
             </div>
 
             {(o.requestedBy || o.ref) && (

@@ -404,6 +404,7 @@ export default function ProfitTab({
       {view === "add" && onOrder && addMode === "orders" && (
         <OrdersPanel
           orders={orders}
+          rates={rates}
           loaded={ordersLoaded}
           today={today}
           onOrder={onOrder}

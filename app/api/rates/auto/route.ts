@@ -10,8 +10,11 @@ export const dynamic = "force-dynamic";
  *  /admin has passed, otherwise it does nothing. */
 export async function POST() {
   try {
-    const out = await maybeAutoUpdate(getAdminDb());
-    if (out.ran) revalidatePath("/");
+    const db = getAdminDb();
+    const out = await maybeAutoUpdate(db);
+    // Smart pricing re-checks at most every 10 minutes (it throttles itself)
+    const smart = await import("@/lib/smartPricingServer").then((m) => m.runSmartPricing(db, { force: out.ran })).catch(() => null);
+    if (out.ran || (smart && "changed" in smart && smart.changed)) revalidatePath("/");
     return NextResponse.json({ ran: out.ran, reason: out.reason, updated: out.result?.updated.length });
   } catch (err) {
     return NextResponse.json({ ran: false, error: err instanceof Error ? err.message : String(err) }, { status: 500 });

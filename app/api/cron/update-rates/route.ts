@@ -13,7 +13,9 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
   try {
-    const result = await runRateUpdate(getAdminDb());
+    const db = getAdminDb();
+    const result = await runRateUpdate(db);
+    await import("@/lib/smartPricingServer").then((m) => m.runSmartPricing(db, { force: true })).catch(() => null);
     revalidatePath("/");
     return NextResponse.json({ ok: true, at: new Date().toISOString(), ...result });
   } catch (err) {

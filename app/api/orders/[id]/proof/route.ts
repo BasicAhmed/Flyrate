@@ -25,6 +25,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
       tx.update(ref, {
         status: "proof_uploaded",
         hasProof: true,
+        updatedAt: new Date(),
         history: [...(snap.data()!.history ?? []), ...(st === "awaiting_payment" ? [{ status: "proof_uploaded", at: new Date().toISOString() }] : [])],
       });
     });

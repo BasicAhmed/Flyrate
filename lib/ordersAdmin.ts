@@ -17,7 +17,8 @@ async function call<T>(url: string, body?: unknown): Promise<T> {
   return data as T;
 }
 
-export const fetchAdminOrders = () => call<{ orders: AdminOrder[] }>("/api/admin/orders").then((d) => d.orders);
+export const fetchAdminOrders = (since?: string) =>
+  call<{ orders: AdminOrder[]; at: string }>(`/api/admin/orders${since ? `?since=${encodeURIComponent(since)}` : ""}`);
 
 export const orderAction = (
   id: string,

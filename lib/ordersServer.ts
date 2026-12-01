@@ -174,6 +174,7 @@ export async function createOrder(
         recipient,
         note: clip(body.note, 300) || null,
         createdAt: now,
+        updatedAt: now,
         lockedUntil,
         history: [{ status: "awaiting_payment", at: now.toISOString() }],
         hasProof: false,
