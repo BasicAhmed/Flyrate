@@ -575,9 +575,9 @@ export default function Calculator(props: { rates: RateRow[]; disabledFlows?: st
       {/* ambient background */}
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-grid-fade" />
       <div aria-hidden className="pointer-events-none absolute -right-40 -top-10 size-[30rem] animate-drift rounded-full bg-primary/15 blur-3xl" />
-      <div className="container-page relative grid items-center gap-8 lg:grid-cols-[1fr_minmax(0,34rem)] lg:gap-14">
+      <div className="container-page relative grid grid-cols-[minmax(0,1fr)] items-center gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,34rem)] lg:gap-14">
         {/* Copy */}
-        <div className="text-center lg:text-right">
+        <div className="min-w-0 text-center lg:text-right">
           <p className="inline-flex items-center gap-2 rounded-full border border-border bg-surface/70 px-3 py-1 text-[11px] font-medium text-muted backdrop-blur">
             <span className="relative flex size-2">
               <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-500 opacity-75" />
@@ -615,7 +615,7 @@ export default function Calculator(props: { rates: RateRow[]; disabledFlows?: st
           </ul>
         </div>
 
-        <div className="relative mx-auto w-full max-w-xl">
+        <div className="relative mx-auto w-full min-w-0 max-w-xl">
           <div aria-hidden className="absolute -inset-8 -z-10 rounded-[3rem] bg-primary/10 blur-3xl" />
 
           {/* Popular routes */}
