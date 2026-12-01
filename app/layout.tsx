@@ -7,14 +7,15 @@ import "./globals.css";
  *  page can show) and swap in without blocking the first paint. */
 const plex = IBM_Plex_Sans_Arabic({
   subsets: ["arabic", "latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: ["400", "600", "700"],
   display: "swap",
   variable: "--font-plex",
 });
 const plexMono = IBM_Plex_Mono({
   subsets: ["latin"],
-  weight: ["400", "500", "600"],
+  weight: ["500", "700"],
   display: "swap",
+  preload: false, // numbers swap in a moment later; keeps the first paint light
   variable: "--font-plex-mono",
 });
 
