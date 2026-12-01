@@ -8,7 +8,7 @@ export default function CTABand() {
       <div className="container-page">
         <Reveal>
           <div className="relative overflow-hidden rounded-[32px] bg-brand-gradient px-6 py-12 text-center text-white shadow-[0_30px_60px_-30px_rgba(254,82,0,0.9)] sm:px-12 sm:py-16">
-            <div aria-hidden className="pointer-events-none absolute -right-20 -top-24 size-72 animate-drift rounded-full bg-white/15 blur-2xl" />
+            <div aria-hidden className="pointer-events-none absolute -right-20 -top-24 size-72 rounded-full bg-white/15 blur-2xl" />
             <div aria-hidden className="pointer-events-none absolute -bottom-28 -left-16 size-72 rounded-full bg-black/10 blur-2xl" />
             <svg aria-hidden viewBox="0 0 600 120" className="pointer-events-none absolute inset-x-0 top-1/2 w-full -translate-y-1/2 opacity-30">
               <path id="cta-arc" d="M-20,100 Q300,-40 620,100" fill="none" stroke="#fff" strokeWidth="1.5" strokeDasharray="2 10" className="animate-dash-flow" />

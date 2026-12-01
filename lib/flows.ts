@@ -6,9 +6,7 @@ import type { CurrencyCode } from "./corridors";
  *  ZAR→SDG). Ahmed can switch a flow off when he doesn't have liquidity on
  *  that side. Switched-off flows stay visible in the calculator — the
  *  customer just sees a note that it's temporarily unavailable. */
-export function flowKey(from: CurrencyCode, to: CurrencyCode): string {
-  return `${from}>${to}`;
-}
+export { flowKey } from "./rateMath";
 
 export async function getDisabledFlows(): Promise<string[]> {
   if (!firebaseEnabled || !db) return [];

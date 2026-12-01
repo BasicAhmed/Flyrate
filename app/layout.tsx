@@ -1,6 +1,22 @@
 import type { Metadata, Viewport } from "next";
+import { IBM_Plex_Sans_Arabic, IBM_Plex_Mono } from "next/font/google";
 import Providers from "./providers";
 import "./globals.css";
+
+/** Fonts are bundled with the site (no extra trip to Google before the
+ *  page can show) and swap in without blocking the first paint. */
+const plex = IBM_Plex_Sans_Arabic({
+  subsets: ["arabic", "latin"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
+  variable: "--font-plex",
+});
+const plexMono = IBM_Plex_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  display: "swap",
+  variable: "--font-plex-mono",
+});
 
 /** maximumScale 1 stops iPhone Safari from zooming in whenever a text box
  *  is tapped (it does that for inputs under 16px). Pinch-zoom still works
@@ -29,16 +45,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ar" dir="rtl" suppressHydrationWarning>
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap"
-          rel="stylesheet"
-        />
-      </head>
-      <body className="bg-bg text-ink font-body antialiased transition-colors duration-300 selection:bg-primary selection:text-bg">
+    <html lang="ar" dir="rtl" suppressHydrationWarning className={`${plex.variable} ${plexMono.variable}`}>
+      <body className="bg-bg text-ink font-body antialiased selection:bg-primary selection:text-bg">
         <Providers>{children}</Providers>
       </body>
     </html>

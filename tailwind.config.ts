@@ -23,9 +23,9 @@ const config: Config = {
         whatsapp: { DEFAULT: "#25D366", dark: "#1DA851" },
       },
       fontFamily: {
-        display: ["IBM Plex Sans Arabic", "system-ui", "sans-serif"],
-        body: ["IBM Plex Sans Arabic", "system-ui", "sans-serif"],
-        mono: ["IBM Plex Mono", "ui-monospace", "monospace"],
+        display: ["var(--font-plex)", "IBM Plex Sans Arabic", "system-ui", "sans-serif"],
+        body: ["var(--font-plex)", "IBM Plex Sans Arabic", "system-ui", "sans-serif"],
+        mono: ["var(--font-plex-mono)", "IBM Plex Mono", "ui-monospace", "monospace"],
       },
       boxShadow: {
         // Layered elevation. --shadow-rgb swaps per theme.

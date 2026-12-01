@@ -35,7 +35,7 @@ export default function StickyOrderBar() {
           className="fixed inset-x-0 bottom-0 z-40 px-3 md:hidden"
           style={{ paddingBottom: "max(env(safe-area-inset-bottom), 12px)" }}
         >
-          <div className="flex gap-2 rounded-[22px] border border-border/60 bg-surface/90 p-2 shadow-[0_12px_40px_-12px_rgba(0,0,0,0.35)] backdrop-blur-xl">
+          <div className="flex gap-2 rounded-[22px] border border-border/60 bg-surface p-2 shadow-[0_12px_40px_-12px_rgba(0,0,0,0.35)]">
             {hasOrders && (
               <a href="/me" className="flex h-12 items-center gap-1.5 rounded-2xl bg-surface2 px-4 text-[13px] font-bold text-ink">
                 <ReceiptText size={17} /> طلباتي

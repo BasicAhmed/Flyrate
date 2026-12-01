@@ -1,9 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState } from "react";
-import { subscribeLiveRates, type RateRow } from "@/lib/rates";
-import { subscribeDisabledFlows } from "@/lib/flows";
-import { pingAutoUpdate } from "@/lib/settings";
+import type { RateRow } from "@/lib/rates";
 
 interface Live {
   rates: RateRow[];
@@ -35,18 +33,27 @@ export function LiveRatesProvider({
   useEffect(() => {
     let offRates = () => {};
     let offFlows = () => {};
-    const start = () => {
-      offRates = subscribeLiveRates(setRates);
-      offFlows = subscribeDisabledFlows(setDisabledFlows);
+    let alive = true;
+    let ping: (() => void) | null = null;
+    // The page already has prices from the server; the database library is
+    // loaded only once the page is idle, so it never slows the first paint.
+    const start = async () => {
+      const [r, f, st] = await Promise.all([import("@/lib/rates"), import("@/lib/flows"), import("@/lib/settings")]);
+      if (!alive) return;
+      offRates = r.subscribeLiveRates(setRates);
+      offFlows = f.subscribeDisabledFlows(setDisabledFlows);
+      ping = () => st.pingAutoUpdate();
       // Ask the server to refresh from Binance if prices are due; any new
       // price then arrives through the live listener above.
-      pingAutoUpdate();
+      ping();
     };
-    const timer = window.setTimeout(start, 400);
+    const idle = (window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+    const timer = window.setTimeout(() => (idle ? idle(() => start(), { timeout: 4000 }) : start()), 1800);
     const every5min = window.setInterval(() => {
-      if (document.visibilityState === "visible") pingAutoUpdate();
+      if (document.visibilityState === "visible") ping?.();
     }, 5 * 60_000);
     return () => {
+      alive = false;
       window.clearTimeout(timer);
       window.clearInterval(every5min);
       offRates();

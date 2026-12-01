@@ -19,15 +19,15 @@ import {
 import { FROM_CURRENCIES, validToCurrencies, CURRENCIES, isMultiplyCorridor, type CurrencyCode } from "@/lib/corridors";
 import { formatRate } from "@/lib/format";
 import { formatRelativeTime } from "@/lib/relativeTime";
-import { createShareCardBlob } from "@/lib/shareCard";
-import { convertBetween, type RateRow } from "@/lib/rates";
-import { flowKey } from "@/lib/flows";
+import { convertBetween, flowKey } from "@/lib/rateMath";
+import type { RateRow } from "@/lib/rates";
 import { DISCOUNT_THRESHOLD_USDT, DISCOUNT_AMOUNT_USDT } from "@/lib/promotions";
-import { getRateHistory, type RateHistoryPoint } from "@/lib/rateHistory";
+import type { RateHistoryPoint } from "@/lib/rateHistory";
 import { whatsappLink } from "@/lib/whatsapp";
 import WhatsAppIcon from "./WhatsAppIcon";
 import { useLiveRates } from "./LiveRates";
-import Checkout from "./Checkout";
+import dynamic from "next/dynamic";
+const Checkout = dynamic(() => import("./Checkout"), { ssr: false });
 import { captureRef, takeRepeat, type RepeatOrder } from "@/lib/customer";
 
 type Mode = "send" | "receive";
@@ -302,7 +302,7 @@ export default function Calculator(props: { rates: RateRow[]; disabledFlows?: st
   useEffect(() => {
     if (!toCurrency) return;
     let cancelled = false;
-    getRateHistory(fromCode, toCurrency.code, 30).then((points) => {
+    import("@/lib/rateHistory").then(({ getRateHistory }) => getRateHistory(fromCode, toCurrency.code, 30)).then((points) => {
       if (!cancelled) setHistory(points);
     });
     return () => {
@@ -428,6 +428,7 @@ export default function Calculator(props: { rates: RateRow[]; disabledFlows?: st
     try {
       const trendLabel = trend === "up" ? "▲ زيادة" : trend === "down" ? "▼ انخفاض" : undefined;
       const updatedCaption = rate.updatedAt ? `آخر تحديث للسعر: ${formatRelativeTime(rate.updatedAt)}` : undefined;
+      const { createShareCardBlob } = await import("@/lib/shareCard");
       const blob = await createShareCardBlob({
         fromFlag: fromCurrency.flag,
         fromCode: fromCurrency.code,
@@ -574,7 +575,7 @@ export default function Calculator(props: { rates: RateRow[]; disabledFlows?: st
     <section id="calculator" className="relative scroll-mt-16 overflow-x-clip pb-12 pt-5 sm:pt-10 lg:pb-20">
       {/* ambient background */}
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-grid-fade" />
-      <div aria-hidden className="pointer-events-none absolute -right-40 -top-10 size-[30rem] animate-drift rounded-full bg-primary/15 blur-3xl" />
+      <div aria-hidden className="pointer-events-none absolute -right-40 -top-10 size-[26rem] rounded-full bg-primary/15 blur-3xl" />
       <div className="container-page relative grid grid-cols-[minmax(0,1fr)] items-center gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,34rem)] lg:gap-14">
         {/* Copy */}
         <div className="min-w-0 text-center lg:text-right">

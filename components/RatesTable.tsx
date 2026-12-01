@@ -5,7 +5,7 @@ import { Search } from "lucide-react";
 import { CURRENCIES, type CurrencyCode } from "@/lib/corridors";
 import { formatRate } from "@/lib/format";
 import type { RateRow } from "@/lib/rates";
-import { flowKey } from "@/lib/flows";
+import { flowKey } from "@/lib/rateMath";
 import { selectCorridor } from "./Calculator";
 import { useLiveRates } from "./LiveRates";
 

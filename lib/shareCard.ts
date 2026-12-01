@@ -24,8 +24,11 @@ type C = CanvasRenderingContext2D;
  * (SDG ✈ MYR), with a tear-off stub holding the QR code. */
 
 const W = 1080, H = 1350;
-export const AR = "'IBM Plex Sans Arabic', sans-serif";
-export const MONO = "'IBM Plex Mono', monospace";
+// The site's fonts are bundled by Next (hashed family names), read them from CSS.
+const cssFont = (v: string, fallback: string) =>
+  (typeof document !== "undefined" && getComputedStyle(document.documentElement).getPropertyValue(v).trim()) || fallback;
+export const AR = `${cssFont("--font-plex", "'IBM Plex Sans Arabic'")}, sans-serif`;
+export const MONO = `${cssFont("--font-plex-mono", "'IBM Plex Mono'")}, monospace`;
 const EMOJI = "'Apple Color Emoji', 'Noto Color Emoji', sans-serif";
 export const OR = "#FE5200";
 export const OR_HOT = "#FF7A3D";
