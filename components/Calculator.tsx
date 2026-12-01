@@ -676,7 +676,7 @@ export default function Calculator(props: { rates: RateRow[]; disabledFlows?: st
                       </span>
                       سعر مباشر{rate.updatedAt ? ` · ${formatRelativeTime(rate.updatedAt)}` : ""}
                     </div>
-                    <AnimatePresence mode="wait">
+                    <>
                       <motion.p
                         key={rateLine}
                         initial={{ opacity: 0, y: 6 }}
@@ -689,7 +689,7 @@ export default function Calculator(props: { rates: RateRow[]; disabledFlows?: st
                       >
                         {rateLine}
                       </motion.p>
-                    </AnimatePresence>
+                    </>
                   </div>
                   <div className="flex shrink-0 flex-col items-end">
                     <Sparkline points={history} />

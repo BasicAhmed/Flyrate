@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import {
   ArrowLeft,
   Check,
@@ -158,13 +158,13 @@ export default function MyFlyRate() {
         ))}
       </div>
 
-      <AnimatePresence mode="wait">
+      <>
         <motion.div key={tab} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.18 }} className="mt-4">
           {tab === "orders" && <Orders orders={orders} onImported={load} />}
           {tab === "accounts" && <Accounts accounts={accounts} />}
           {tab === "family" && <Family requests={requests} />}
         </motion.div>
-      </AnimatePresence>
+      </>
     </CustomerShell>
   );
 }

@@ -321,7 +321,7 @@ export default function Checkout(props: {
               {link ? (
                 <FamilyDone link={link} text={familyText} copied={copied} setCopied={setCopied} />
               ) : (
-                <AnimatePresence mode="wait" custom={dir}>
+                <>
                   <motion.div
                     key={step}
                     initial={{ opacity: 0, x: dir * -28 }}
@@ -630,7 +630,7 @@ export default function Checkout(props: {
                       </div>
                     )}
                   </motion.div>
-                </AnimatePresence>
+                </>
               )}
               {error && (
                 <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="mt-4 rounded-2xl bg-red-500/10 px-4 py-3 text-sm font-semibold text-red-500">

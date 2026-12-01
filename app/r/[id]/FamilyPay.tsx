@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import { ArrowLeft, Clock, Heart, Loader2, Lock, ShieldCheck, Sparkles, XCircle } from "lucide-react";
 import CustomerShell from "@/components/CustomerShell";
 import { CURRENCIES, FROM_CURRENCIES, isMultiplyCorridor, validToCurrencies, type CurrencyCode } from "@/lib/corridors";
@@ -174,7 +174,7 @@ export default function FamilyPay({ id, rates, disabled }: { id: string; rates: 
             </div>
             <div className="mt-4 rounded-2xl bg-surface2 p-4">
               <p className="text-[12px] text-muted">المبلغ اللي بتدفعه</p>
-              <AnimatePresence mode="wait">
+              <>
                 <motion.p
                   key={from}
                   initial={{ opacity: 0, y: 8 }}
@@ -186,7 +186,7 @@ export default function FamilyPay({ id, rates, disabled }: { id: string; rates: 
                 >
                   {pay > 0 ? `${fmt(Math.ceil(pay))} ${from}` : "—"}
                 </motion.p>
-              </AnimatePresence>
+              </>
               {rateLine && (
                 <p className="mt-1 font-mono text-[12px] text-muted" dir="ltr" style={{ textAlign: "right" }}>
                   {rateLine}

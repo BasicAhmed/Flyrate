@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { motion } from "framer-motion";
 import { Star } from "lucide-react";
 
 const REVIEWS = [
@@ -48,7 +48,7 @@ export default function Reviews() {
         <h2 className="section-heading mt-3">شنو يقول الطلاب.</h2>
 
         <div className="mt-10 min-h-[220px] rounded-3xl border border-border bg-surface p-8 sm:p-10">
-          <AnimatePresence mode="wait">
+          <>
             <motion.div
               key={index}
               initial={{ opacity: 0, y: 10 }}
@@ -69,7 +69,7 @@ export default function Reviews() {
                 <span className="text-subtle"> — {r.corridor}</span>
               </div>
             </motion.div>
-          </AnimatePresence>
+          </>
         </div>
 
         <div className="mt-5 flex gap-2">

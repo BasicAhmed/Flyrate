@@ -77,12 +77,12 @@ function CopyBtn({ text, big }: { text: string; big?: boolean }) {
       } ${big ? "px-4 py-2 text-[13px]" : "px-3 py-1.5 text-[11.5px]"}`}
       aria-label="نسخ"
     >
-      <AnimatePresence mode="wait" initial={false}>
+      <>
         <motion.span key={String(ok)} initial={{ y: 8, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -8, opacity: 0 }} className="flex items-center gap-1">
           {ok ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
           {ok ? "اتنسخ" : "نسخ"}
         </motion.span>
-      </AnimatePresence>
+      </>
     </motion.button>
   );
 }
@@ -263,7 +263,7 @@ export default function Tracker({ id }: { id: string }) {
               )}
               {cancelled ? "ملغي" : delivered ? "مكتمل" : "شغال مباشر"}
             </span>
-            <AnimatePresence mode="wait">
+            <>
               <motion.h1
                 key={head.t}
                 initial={{ opacity: 0, y: 8 }}
@@ -273,7 +273,7 @@ export default function Tracker({ id }: { id: string }) {
               >
                 {head.t}
               </motion.h1>
-            </AnimatePresence>
+            </>
             <p className="mt-1 text-[13px] leading-relaxed text-muted">{head.s}</p>
           </div>
           {waiting && !expired && <LockRing left={left} total={PRICE_LOCK_MIN * 60000} />}
