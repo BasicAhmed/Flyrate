@@ -82,27 +82,32 @@ function sizeFor(text: string) {
   return n <= 7 ? "text-[34px] sm:text-[40px]" : n <= 10 ? "text-[28px] sm:text-[34px]" : n <= 13 ? "text-[23px] sm:text-[28px]" : "text-[19px] sm:text-[22px]";
 }
 
-/** Smoothly tweens a number toward its new value (for the computed box). */
-function useTween(value: number, ms = 450) {
-  const [shown, setShown] = useState(value);
+/** Rolls the computed box's number to its new value by writing straight
+ *  into the input element — no React re-render per frame (the old version
+ *  re-rendered the whole calculator ~60×/s while you typed). React's own
+ *  value is already the final number, so the DOM ends where React expects. */
+function useRollInto(id: string, value: number, active: boolean, ms = 380) {
   const from = useRef(value);
   useEffect(() => {
-    const start = performance.now();
+    const el = document.getElementById(id) as HTMLInputElement | null;
     const a = from.current, b = value;
-    if (a === b) return;
+    from.current = value;
+    if (!el || !active || a === b || !(a > 0) || !(b > 0)) return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const start = performance.now();
     let raf = 0;
     const tick = (t: number) => {
       const k = Math.min(1, (t - start) / ms);
-      const e = 1 - Math.pow(1 - k, 3);
-      const v = a + (b - a) * e;
-      setShown(v);
-      from.current = v;
+      const v = a + (b - a) * (1 - Math.pow(1 - k, 3));
+      if (document.activeElement !== el) el.value = fmt(k < 1 ? v : b);
       if (k < 1) raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [value, ms]);
-  return shown;
+    return () => {
+      cancelAnimationFrame(raf);
+      if (document.activeElement !== el) el.value = fmt(b);
+    };
+  }, [id, value, active, ms]);
 }
 
 /* ------------------------------------------------------------------ */
@@ -353,10 +358,10 @@ export default function Calculator(props: { rates: RateRow[]; disabledFlows?: st
   };
 
   // The box you're NOT typing in rolls smoothly to its new value
-  const tweenSent = useTween(amountSent);
-  const tweenRecv = useTween(finalAmountReceived);
-  const sendDisplay = mode === "send" ? amount : amountSent > 0 ? fmt(tweenSent) : "";
-  const receiveDisplay = mode === "receive" ? amount : finalAmountReceived > 0 ? fmt(tweenRecv) : "";
+  useRollInto("calc-send", amountSent, mode === "receive");
+  useRollInto("calc-receive", finalAmountReceived, mode === "send");
+  const sendDisplay = mode === "send" ? amount : amountSent > 0 ? fmt(amountSent) : "";
+  const receiveDisplay = mode === "receive" ? amount : finalAmountReceived > 0 ? fmt(finalAmountReceived) : "";
 
   function handleFromChange(code: CurrencyCode) {
     setFromCode(code);
