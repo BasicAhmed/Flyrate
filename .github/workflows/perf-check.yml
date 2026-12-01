@@ -1,0 +1,19 @@
+name: perf-check
+on: push
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        ref: [c4fd47a, cbd9af9]
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ matrix.ref }}" }
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: NEXT_TELEMETRY_DISABLED=1 npx next build 2>&1 | tee build.txt
+      - run: |
+          echo "== chunks ==" ; ls -S -l .next/static/chunks/*.js .next/static/chunks/app/*.js .next/static/chunks/app/page-*.js 2>/dev/null | head -25
+          echo "== home page manifest ==" ; node -e 'const m=require("./.next/app-build-manifest.json").pages;const fs=require("fs");for(const k of ["/page","/layout"]){const f=m[k]||[];let t=0;for(const x of f){const s=fs.statSync(".next/"+x).size;t+=s;console.log(k,x,s)};console.log(k,"TOTAL",t)}'
+          echo "== gzip home js ==" ; node -e 'const m=require("./.next/app-build-manifest.json").pages;const fs=require("fs"),z=require("zlib");const s=new Set([...(m["/page"]||[]),...(m["/layout"]||[])].filter(x=>x.endsWith(".js")));let t=0;for(const x of s){t+=z.gzipSync(fs.readFileSync(".next/"+x)).length};console.log("home JS gzip total",t)'
