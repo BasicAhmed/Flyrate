@@ -184,6 +184,7 @@ export default function OrdersPanel({
                     <div className="mt-2 flex items-center justify-between gap-2">
                       <span className="truncate text-[14px] font-bold text-ink">{o.sender.name}</span>
                       <span className="flex items-center gap-1.5 font-mono text-[11px] text-subtle" dir="ltr">
+                        {o.vip && <span className="rounded bg-amber-500/15 px-1 text-[9.5px] font-bold text-amber-600">VIP</span>}
                         {o.hasQr && <span className="rounded bg-primary/10 px-1 text-[9.5px] font-bold text-primary">QR</span>}
                         {o.requestedBy && <span>💛</span>}#{o.id}
                       </span>
@@ -370,6 +371,11 @@ function OrderSheet({
               )}
             </div>
 
+            {o.vip && (
+              <p className="rounded-xl bg-amber-500/12 px-3 py-2 text-[12px] font-bold text-amber-700 dark:text-amber-400">
+                👑 طلب VIP (≥ $2,500) — العميل حصل على نصف الهامش، والربح محسوب على هذا الأساس
+              </p>
+            )}
             {(o.requestedBy || o.ref) && (
               <div className="flex flex-wrap gap-2">
                 {o.requestedBy && (

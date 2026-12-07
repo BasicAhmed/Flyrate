@@ -6,9 +6,9 @@ import FamilyPay from "./FamilyPay";
 export const revalidate = 60;
 export const metadata: Metadata = {
   title: "طلب دفع 💛 — FlyRate",
-  description: "ادفع لابنك أو بنتك بأفضل سعر، وتابع التحويل لحدي ما يوصل.",
+  description: "ادفع لابنك أو ابنتك بأفضل سعر، وتابع التحويل حتى يصل.",
   robots: { index: false },
-  openGraph: { title: "طلب دفع 💛 — FlyRate", description: "ادفع بعملتك وتابع التحويل لحدي ما يوصل.", images: ["/logo-full.png"] },
+  openGraph: { title: "طلب دفع 💛 — FlyRate", description: "ادفع بعملتك وتابع التحويل حتى يصل.", images: ["/logo-full.png"] },
 };
 
 export default async function RequestPage({ params }: { params: { id: string } }) {

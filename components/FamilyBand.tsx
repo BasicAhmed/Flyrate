@@ -19,16 +19,16 @@ export default function FamilyBand() {
         <Reveal>
           <p className="eyebrow">جديد في FlyRate</p>
           <h2 className="section-heading mt-3">
-            أهلك يدفعوا،
+            أهلك يدفعون،
             <br />
-            <span className="bg-brand-gradient bg-clip-text text-transparent">وانت تستلم.</span>
+            <span className="bg-brand-gradient bg-clip-text text-transparent">وأنت تستلم.</span>
           </h2>
           <p className="mt-4 max-w-md text-muted">
-            محتاج مصاريف من البيت؟ احسب المبلغ، اختار «أهلي بيدفعوا»، وأرسل الرابط في واتساب. بيشوفوا المبلغ بالجنيه أو بعملتهم،
-            يدفعوا ويرفعوا الإيصال — وانت تتابع لحدي ما القروش تنزل في حسابك.
+            تحتاج مصاريف من أهلك؟ احسب المبلغ، اختر «أهلي يدفعون»، وأرسل الرابط عبر واتساب. يرون المبلغ بعملتهم،
+            يدفعون ويرفعون الإيصال — وأنت تتابع التحويل حتى يصل إلى حسابك.
           </p>
           <ul className="mt-6 space-y-2.5 text-[15px] text-ink">
-            {["ما محتاجين يفهموا في أسعار الصرف", "حسابك محفوظ — ما بتكتبه كل مرة", "إشعار لما الدفع يوصل ولما القروش تتسلّم"].map((t) => (
+            {["لا يحتاجون لمعرفة أسعار الصرف", "حسابك محفوظ — لا تكتبه كل مرة", "تحديث عند وصول الدفع وعند التسليم"].map((t) => (
               <li key={t} className="flex items-center gap-2.5">
                 <span className="grid size-6 place-items-center rounded-full bg-emerald-500/15 text-emerald-500">
                   <Check size={14} />
@@ -56,7 +56,7 @@ export default function FamilyBand() {
               </div>
               <div className="space-y-3 p-3 pb-5">
                 <motion.div {...appear(0.1)} className="mr-auto max-w-[85%] rounded-2xl rounded-tl-sm bg-[#d9fdd3] p-3 text-[13px] text-[#111] shadow-sm dark:bg-[#005c4b] dark:text-white">
-                  السلام عليكم يمة 💛 محتاج مصاريف الشهر — ادفعي من الرابط ده:
+                  السلام عليكم، أحتاج مصاريف الشهر — يمكنكم الدفع من هذا الرابط:
                   <div className="mt-2 overflow-hidden rounded-xl bg-white/70 dark:bg-black/20">
                     <div className="bg-gradient-to-l from-[#FE5200] to-[#ff8a3d] px-3 py-2 text-[11px] font-bold text-white">FlyRate · طلب دفع</div>
                     <div className="px-3 py-2">

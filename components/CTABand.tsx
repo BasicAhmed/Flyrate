@@ -20,7 +20,7 @@ export default function CTABand() {
             </svg>
             <div className="relative">
               <h2 className="font-display text-3xl font-bold leading-tight sm:text-5xl">جاهز تحوّل؟</h2>
-              <p className="mx-auto mt-3 max-w-md text-white/85">احسب، اطلب في ثواني، وتابع قروشك لحدي ما توصل — بدون رسوم وبسعر مثبّت.</p>
+              <p className="mx-auto mt-3 max-w-md text-white/85">احسب، اطلب في ثوانٍ، وتابع تحويلك حتى يصل — بدون رسوم وبسعر مثبّت.</p>
               <a
                 href="#calculator"
                 className="group mt-8 inline-flex items-center gap-2 rounded-full bg-white px-8 py-4 text-sm font-bold text-primary shadow-lg transition-transform hover:scale-[1.04]"

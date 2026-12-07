@@ -8,6 +8,7 @@ import {
   Check,
   ChevronDown,
   Clock,
+  Crown,
   Gift,
   PauseCircle,
   AlertTriangle,
@@ -19,16 +20,16 @@ import {
 import { FROM_CURRENCIES, validToCurrencies, CURRENCIES, isMultiplyCorridor, type CurrencyCode } from "@/lib/corridors";
 import { formatRate } from "@/lib/format";
 import { formatRelativeTime } from "@/lib/relativeTime";
-import { convertBetween, flowKey } from "@/lib/rateMath";
+import { convertBetween, convertMid, flowKey } from "@/lib/rateMath";
 import type { RateRow } from "@/lib/rates";
-import { DISCOUNT_THRESHOLD_USDT, DISCOUNT_AMOUNT_USDT } from "@/lib/promotions";
+import { VIP_THRESHOLD_USD, isVip, vipRate } from "@/lib/promotions";
 import type { RateHistoryPoint } from "@/lib/rateHistory";
 import { whatsappLink } from "@/lib/whatsapp";
 import WhatsAppIcon from "./WhatsAppIcon";
 import { useLiveRates } from "./LiveRates";
 import dynamic from "next/dynamic";
 const Checkout = dynamic(() => import("./Checkout"), { ssr: false });
-import { captureRef, takeRepeat, type RepeatOrder } from "@/lib/customer";
+import { CUSTOMER_EVENT, captureRef, getMe, takeRepeat, type RepeatOrder } from "@/lib/customer";
 
 type Mode = "send" | "receive";
 
@@ -216,7 +217,7 @@ function CurrencyPicker({
                   </li>
                 );
               })}
-              {list.length === 0 && <li className="py-8 text-center text-xs text-subtle">ما لقينا عملة بالاسم ده</li>}
+              {list.length === 0 && <li className="py-8 text-center text-xs text-subtle">لا توجد عملة بهذا الاسم</li>}
             </ul>
           </motion.div>
         </motion.div>
@@ -329,27 +330,31 @@ export default function Calculator(props: { rates: RateRow[]; disabledFlows?: st
   const change30 =
     history.length >= 2 ? ((history[history.length - 1].marketPrice - history[0].marketPrice) / history[0].marketPrice) * 100 : null;
 
-  const amountSent =
-    mode === "send" ? amountNum : rate ? (usesMultiply ? amountNum / rate.rate : amountNum * rate.rate) : 0;
-  const amountReceived =
-    mode === "receive" ? amountNum : rate ? (usesMultiply ? amountNum * rate.rate : amountNum / rate.rate) : 0;
-
-  // Volume discount: send amount worth ≥ threshold USDT gets a flat bonus
-  const usdtEquivalent = amountSent > 0 ? convertBetween(amountSent, fromCode, "USDT", rates) : null;
-  const discountApplies = usdtEquivalent !== null && usdtEquivalent >= DISCOUNT_THRESHOLD_USDT;
-  const discountBonus =
-    discountApplies && toCurrency ? convertBetween(DISCOUNT_AMOUNT_USDT, "USDT", toCurrency.code, rates) ?? 0 : 0;
-  const finalAmountReceived = amountReceived + discountBonus;
-  // Nudge when close to the discount (60%+ of the way)
-  const toDiscountUsdt = usdtEquivalent !== null ? DISCOUNT_THRESHOLD_USDT - usdtEquivalent : null;
-  const nearDiscount = toDiscountUsdt !== null && !discountApplies && usdtEquivalent! >= DISCOUNT_THRESHOLD_USDT * 0.6;
-  const toDiscountLocal = nearDiscount ? convertBetween(toDiscountUsdt!, "USDT", fromCode, rates) : null;
+  // VIP: a transfer worth ≥ $2,500 gets half the margin (same rule as the order server)
+  const sendAtNormal = mode === "send" ? amountNum : rate ? (usesMultiply ? amountNum / rate.rate : amountNum * rate.rate) : 0;
+  const usdtEquivalent =
+    sendAtNormal > 0 ? (fromCode === "USD" || fromCode === "USDT" ? sendAtNormal : convertMid(sendAtNormal, fromCode, "USDT", rates)) : null;
+  const vip = !!rate && !!toCurrency && isVip(usdtEquivalent);
+  const custRate = rate && toCurrency ? (vip ? vipRate(rate, fromCode, toCurrency.code) : rate.rate) : 0;
+  const amountSent = mode === "send" ? amountNum : custRate ? (usesMultiply ? amountNum / custRate : amountNum * custRate) : 0;
+  const amountReceived = mode === "receive" ? amountNum : custRate ? (usesMultiply ? amountNum * custRate : amountNum / custRate) : 0;
+  const finalAmountReceived = amountReceived;
+  // What VIP saved them, in the currency they're looking at
+  const normalReceived = mode === "send" && rate ? (usesMultiply ? amountNum * rate.rate : amountNum / rate.rate) : 0;
+  const vipSaving = vip ? (mode === "send" ? amountReceived - normalReceived : sendAtNormal - amountSent) : 0;
+  const vipSavingCode = mode === "send" ? toCurrency?.code : fromCode;
+  // Nudge from 35% of the way
+  const vipProgress = usdtEquivalent ? Math.min(1, usdtEquivalent / VIP_THRESHOLD_USD) : 0;
+  const nearVip = !vip && vipProgress >= 0.35 && !!rate;
+  const vipAmountLocal =
+    fromCode === "USD" || fromCode === "USDT" ? VIP_THRESHOLD_USD : convertMid(VIP_THRESHOLD_USD, "USDT", fromCode, rates);
+  const discountBonus = 0;
 
   const rateLine =
     rate && toCurrency
       ? usesMultiply
-        ? `1 ${fromCurrency.code} = ${formatRate(rate.rate)} ${toCurrency.code}`
-        : `1 ${toCurrency.code} = ${formatRate(rate.rate)} ${fromCurrency.code}`
+        ? `1 ${fromCurrency.code} = ${formatRate(custRate)} ${toCurrency.code}`
+        : `1 ${toCurrency.code} = ${formatRate(custRate)} ${fromCurrency.code}`
       : "";
   const lineFor = (from: CurrencyCode, to: CurrencyCode) => {
     const r = rates.find((x) => x.from === from && x.to === to);
@@ -396,6 +401,13 @@ export default function Calculator(props: { rates: RateRow[]; disabledFlows?: st
     setPreset(null);
   }, []);
   const [preset, setPreset] = useState<RepeatOrder["recipient"] | null>(null);
+  const [meName, setMeName] = useState("");
+  useEffect(() => {
+    const sync = () => setMeName(getMe()?.name?.trim().split(/\s+/)[0] ?? "");
+    sync();
+    window.addEventListener(CUSTOMER_EVENT, sync);
+    return () => window.removeEventListener(CUSTOMER_EVENT, sync);
+  }, []);
 
   // "Repeat order" from /me, and ambassador ?ref= links
   useEffect(() => {
@@ -524,7 +536,7 @@ export default function Calculator(props: { rates: RateRow[]; disabledFlows?: st
         }`}
       >
         <div className="flex items-center justify-between">
-          <span className="text-[12px] font-medium text-subtle">{side === "send" ? "بترسل" : "المستلم يستلم"}</span>
+          <span className="text-[12px] font-medium text-subtle">{side === "send" ? "ترسل" : "المستلم يستلم"}</span>
           <span className="text-[11px] text-subtle">{country}</span>
         </div>
         <div className="mt-2 flex items-center gap-3">
@@ -589,20 +601,25 @@ export default function Calculator(props: { rates: RateRow[]; disabledFlows?: st
               <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-500 opacity-75" />
               <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
             </span>
-            أسعار مباشرة · بدون رسوم · بتوصل في دقائق
+            أسعار مباشرة · بدون رسوم · تصل خلال دقائق
           </p>
           <h1 className="mt-3 font-display text-[30px] font-bold leading-[1.2] tracking-tight text-ink sm:text-5xl lg:text-[56px]">
-            <span className="inline-block animate-word-in">حوّل قروشك</span>{" "}
-            <span className="inline-block animate-word-in bg-brand-gradient bg-clip-text text-transparent [animation-delay:.12s]">بأحسن سعر</span>
+            {meName && (
+              <span className="mb-1 block animate-word-in text-[0.62em] font-semibold text-muted">
+                أهلاً {meName} 👋
+              </span>
+            )}
+            <span className="inline-block animate-word-in">حوّل أموالك</span>{" "}
+            <span className="inline-block animate-word-in bg-brand-gradient bg-clip-text text-transparent [animation-delay:.12s]">بأفضل سعر</span>
           </h1>
           <p className="mx-auto mt-3 hidden max-w-lg text-lg leading-relaxed text-muted sm:block lg:mx-0">
-            احسب، اطلب في ثواني، وتابع قروشك لحدي ما توصل. وكمان تقدر ترسل رابط لأهلك يدفعوا ليك من السودان أو أي مكان.
+            احسب المبلغ، اطلب في ثوانٍ، وتابع تحويلك حتى التسليم. ويمكنك أيضاً إرسال رابط لأهلك ليدفعوا عنك من أي مكان.
           </p>
           <ul className="mt-8 hidden gap-3 lg:grid">
             {[
-              { t: "اطلب من أهلك برابط", s: "يدفعوا بعملتهم — وانت تتابع لحدي ما توصلك", e: "💛" },
-              { t: "السعر مثبّت 30 دقيقة", s: "اللي تشوفه هو اللي بتستلمه", e: "🔒" },
-              { t: "تتبع مباشر وإيصال تسليم", s: "كل خطوة قدامك، من الدفع للوصول", e: "📍" },
+              { t: "نصف العمولة من $2,500", s: "سعر VIP تلقائي للتحويلات الكبيرة", e: "👑" },
+              { t: "السعر مثبّت 30 دقيقة", s: "المبلغ الذي تراه هو ما يصل", e: "🔒" },
+              { t: "تتبع مباشر وإيصال تسليم", s: "كل خطوة أمامك، من الدفع حتى الوصول", e: "📍" },
             ].map((x, i) => (
               <motion.li
                 key={x.t}
@@ -650,6 +667,28 @@ export default function Calculator(props: { rates: RateRow[]; disabledFlows?: st
 
           <div className="relative rounded-[30px] bg-gradient-to-b from-primary/40 via-border/40 to-border/30 p-px shadow-lift">
             <div className="rounded-[29px] bg-surface p-3 sm:p-4">
+              {meName && (
+                <div className="mb-2.5 flex items-center justify-between px-1.5">
+                  <span className="flex items-center gap-2">
+                    <span className="grid size-8 place-items-center rounded-full bg-gradient-to-br from-primary to-accent text-[13px] font-bold text-white shadow-soft">
+                      {meName.charAt(0)}
+                    </span>
+                    <span className="leading-tight">
+                      <span className="block text-[13px] font-bold text-ink">{meName}</span>
+                      <span className="block text-[10.5px] text-muted">{vip ? "سعر VIP مفعّل" : "سعرك المباشر الآن"}</span>
+                    </span>
+                  </span>
+                  {vip ? (
+                    <span className="flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-1 text-[11px] font-bold text-amber-600 dark:text-amber-400">
+                      <Crown size={12} /> VIP
+                    </span>
+                  ) : (
+                    <a href="/me" className="rounded-full bg-surface2 px-2.5 py-1 text-[11px] font-semibold text-muted">
+                      طلباتي
+                    </a>
+                  )}
+                </div>
+              )}
               {amountBox("send")}
 
               {/* Swap */}
@@ -716,13 +755,14 @@ export default function Calculator(props: { rates: RateRow[]; disabledFlows?: st
                     </dt>
                     <dd className="font-semibold text-emerald-500">مجاناً</dd>
                   </div>
-                  {discountApplies && (
+                  {vip && (
                     <div className="flex items-center justify-between">
                       <dt className="flex items-center gap-1.5 text-muted">
-                        <Gift size={14} className="text-emerald-500" /> خصم {DISCOUNT_AMOUNT_USDT} USDT
+                        <Crown size={14} className="text-amber-500" /> سعر VIP · نصف العمولة
                       </dt>
                       <dd className="font-mono font-semibold text-emerald-500" dir="ltr">
-                        +{fmt(discountBonus)} {toCurrency.code}
+                        {mode === "send" ? "+" : "−"}
+                        {fmt(vipSaving)} {vipSavingCode}
                       </dd>
                     </div>
                   )}
@@ -741,28 +781,43 @@ export default function Calculator(props: { rates: RateRow[]; disabledFlows?: st
                 </dl>
               )}
 
-              {/* Discount nudge */}
-              {nearDiscount && toDiscountLocal !== null && !flowPaused && (
+              {/* VIP nudge: half the margin from $2,500 */}
+              {nearVip && vipAmountLocal && !flowPaused && (
                 <button
                   onClick={() => {
                     setMode("send");
-                    setAmount(fmt(Math.ceil(amountSent + toDiscountLocal)));
+                    const step = vipAmountLocal >= 100000 ? 1000 : vipAmountLocal >= 1000 ? 10 : 1;
+                    setAmount(fmt(Math.ceil(vipAmountLocal / step) * step));
                   }}
-                  className="mt-3 block w-full rounded-2xl bg-emerald-500/10 px-3.5 py-2.5 text-right ring-1 ring-emerald-500/25"
+                  className="group mt-3 block w-full overflow-hidden rounded-2xl bg-gradient-to-l from-amber-500/15 to-amber-500/5 px-3.5 py-3 text-right ring-1 ring-amber-500/30 transition active:scale-[.99]"
                 >
-                  <span className="flex items-center gap-2 text-[12px] text-ink">
-                    <Gift size={15} className="shrink-0 text-emerald-500" />
-                    زوّد <b className="font-mono" dir="ltr">{fmt(Math.ceil(toDiscountLocal))} {fromCode}</b> وخد خصم{" "}
-                    <b className="text-emerald-500">{DISCOUNT_AMOUNT_USDT} USDT</b>
-                    <span className="mr-auto text-[11px] font-semibold text-emerald-500">اضغط</span>
+                  <span className="flex items-center gap-2.5 text-[12.5px] text-ink">
+                    <span className="grid size-8 shrink-0 place-items-center rounded-full bg-amber-500 text-white">
+                      <Crown size={15} />
+                    </span>
+                    <span className="flex-1 leading-snug">
+                      <b>حوّل $2,500 أو أكثر</b> واحصل على <b className="text-amber-600 dark:text-amber-400">نصف العمولة</b>
+                      <span className="block text-[11px] text-muted">
+                        أضف <b className="font-mono" dir="ltr">{fmt(Math.max(0, vipAmountLocal - sendAtNormal))} {fromCode}</b> فقط
+                      </span>
+                    </span>
+                    <span className="shrink-0 rounded-full bg-amber-500 px-2.5 py-1 text-[11px] font-bold text-white">رفع المبلغ</span>
                   </span>
-                  <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-emerald-500/15">
-                    <span
-                      className="block h-full rounded-full bg-emerald-500 transition-all duration-500"
-                      style={{ width: `${Math.min(100, ((usdtEquivalent ?? 0) / DISCOUNT_THRESHOLD_USDT) * 100)}%` }}
-                    />
+                  <span className="mt-2.5 block h-1.5 overflow-hidden rounded-full bg-amber-500/15">
+                    <span className="block h-full rounded-full bg-amber-500 transition-all duration-500" style={{ width: `${vipProgress * 100}%` }} />
                   </span>
                 </button>
+              )}
+              {vip && (
+                <div className="mt-3 flex items-center gap-2.5 rounded-2xl bg-amber-500/10 px-3.5 py-2.5 text-[12.5px] ring-1 ring-amber-500/30">
+                  <Crown size={16} className="shrink-0 text-amber-500" />
+                  <span className="flex-1 text-ink">
+                    {meName ? `${meName}، ` : ""}أنت على <b>سعر VIP</b> — وفّرت{" "}
+                    <b className="font-mono text-emerald-600 dark:text-emerald-400" dir="ltr">
+                      {fmt(vipSaving)} {vipSavingCode}
+                    </b>
+                  </span>
+                </div>
               )}
 
               {/* Notes */}
@@ -771,14 +826,14 @@ export default function Calculator(props: { rates: RateRow[]; disabledFlows?: st
                   <PauseCircle size={16} className="mt-px shrink-0 text-amber-500" />
                   <p>
                     التحويل من <b dir="ltr">{fromCurrency.code}</b> إلى <b dir="ltr">{toCurrency.code}</b> متوقف مؤقتاً. السعر للعلم
-                    بس — راسلنا ونشوف ليك أقرب وقت متاح.
+                    فقط — راسلنا لنخبرك بأقرب وقت متاح.
                   </p>
                 </div>
               ) : (
                 involvesSudan && (
                   <p className="mt-3 flex items-start gap-2 px-2 text-[11px] leading-relaxed text-subtle">
                     <AlertTriangle size={13} className="mt-px shrink-0 text-amber-500" />
-                    سعر الجنيه السوداني بيتقلب — لما تأكد طلبك بنثبّت ليك السعر 30 دقيقة.
+                    سعر الجنيه السوداني متغيّر — عند تأكيد طلبك يُثبَّت السعر لمدة 30 دقيقة.
                   </p>
                 )
               )}
@@ -837,7 +892,7 @@ export default function Calculator(props: { rates: RateRow[]; disabledFlows?: st
               <Check size={14} className="text-emerald-500" /> أقل من 30 دقيقة
             </span>
             <span className="flex items-center gap-1.5">
-              <Check size={14} className="text-emerald-500" /> خصم {DISCOUNT_AMOUNT_USDT} USDT فوق {DISCOUNT_THRESHOLD_USDT} USDT
+              <Crown size={14} className="text-amber-500" /> نصف العمولة من $2,500
             </span>
           </div>
         </div>
@@ -845,7 +900,7 @@ export default function Calculator(props: { rates: RateRow[]; disabledFlows?: st
 
       <CurrencyPicker
         open={picker === "from"}
-        title="بترسل من"
+        title="ترسل من"
         options={FROM_CURRENCIES.map((c) => ({ code: c.code, name: c.name, flag: CURRENCIES[c.code].flag }))}
         value={fromCode}
         onPick={handleFromChange}
@@ -873,6 +928,19 @@ export default function Calculator(props: { rates: RateRow[]; disabledFlows?: st
           amountReceived={finalAmountReceived}
           discount={discountBonus}
           rateLine={rateLine}
+          vip={vip}
+          vipSaving={vipSaving}
+          vipSavingCode={vipSavingCode ?? ""}
+          vipAddLocal={nearVip && vipAmountLocal ? Math.max(0, vipAmountLocal - sendAtNormal) : 0}
+          onBumpToVip={
+            nearVip && vipAmountLocal
+              ? () => {
+                  setMode("send");
+                  const step = vipAmountLocal >= 100000 ? 1000 : vipAmountLocal >= 1000 ? 10 : 1;
+                  setAmount(fmt(Math.ceil(vipAmountLocal / step) * step));
+                }
+              : undefined
+          }
           preset={preset}
         />
       )}

@@ -39,6 +39,7 @@ export interface PublicOrder {
   cancelReason?: string;
   payAccounts: { label: string; details: string }[];
   hasQr?: boolean;
+  vip?: boolean; // ≥ $2,500 → half margin
   requestId?: string; // paid by family through a request link
   requestedBy?: string; // who asked (the student)
 }

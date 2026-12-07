@@ -78,7 +78,7 @@ export default function FamilyPay({ id, rates, disabled }: { id: string; rates: 
       <CustomerShell>
         <div className="py-24 text-center">
           <XCircle className="mx-auto h-12 w-12 text-subtle" />
-          <h1 className="mt-4 text-xl font-extrabold text-ink">الرابط ده ما شغال</h1>
+          <h1 className="mt-4 text-xl font-extrabold text-ink">هذا الرابط غير صالح</h1>
           <p className="mt-2 text-sm text-muted">اطلب من صاحب الرابط يرسله تاني.</p>
         </div>
       </CustomerShell>
@@ -127,7 +127,7 @@ export default function FamilyPay({ id, rates, disabled }: { id: string; rates: 
         >
           {req.requester.name.charAt(0)}
         </motion.div>
-        <p className="relative mt-3 text-[15px] font-semibold text-white/90">{req.requester.name} محتاج 💛</p>
+        <p className="relative mt-3 text-[15px] font-semibold text-white/90">{req.requester.name} يطلب</p>
         <p className="relative mt-1 font-mono text-[40px] font-extrabold leading-none" dir="ltr">
           {fmt(req.amountOut)} <span className="text-lg text-white/80">{req.to}</span> {toC.flag}
         </p>
@@ -147,7 +147,7 @@ export default function FamilyPay({ id, rates, disabled }: { id: string; rates: 
             <ShieldCheck className="h-5 w-5" />
           </span>
           <span className="flex-1">
-            <span className="block text-[15px] font-bold text-ink">الطلب ده اتدفع</span>
+            <span className="block text-[15px] font-bold text-ink">تم دفع هذا الطلب</span>
             <span className="block text-[12px] text-muted">الحالة: {STATUS_LABEL[req.orderStatus!]}</span>
           </span>
           <ArrowLeft className="h-5 w-5 text-muted" />
@@ -156,7 +156,7 @@ export default function FamilyPay({ id, rates, disabled }: { id: string; rates: 
         <>
           {/* Pay with */}
           <motion.section initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.12 }} className="mt-5 rounded-3xl border border-border bg-surface p-5">
-            <p className="text-[13px] font-bold text-ink">بتدفع بأي عملة؟</p>
+            <p className="text-[13px] font-bold text-ink">بأي عملة تدفع؟</p>
             <div className="no-scrollbar -mx-5 mt-3 flex gap-2 overflow-x-auto px-5">
               {options.map((c) => (
                 <button
@@ -173,7 +173,7 @@ export default function FamilyPay({ id, rates, disabled }: { id: string; rates: 
               ))}
             </div>
             <div className="mt-4 rounded-2xl bg-surface2 p-4">
-              <p className="text-[12px] text-muted">المبلغ اللي بتدفعه</p>
+              <p className="text-[12px] text-muted">المبلغ الذي تدفعه</p>
               <>
                 <motion.p
                   key={from}
@@ -196,7 +196,7 @@ export default function FamilyPay({ id, rates, disabled }: { id: string; rates: 
             <div className="mt-3 flex items-center gap-3 rounded-2xl border border-border p-3">
               <span className="grid h-10 w-10 place-items-center rounded-full bg-primary/10 font-extrabold text-primary">{req.recipient.name.charAt(0)}</span>
               <div className="flex-1 text-[13px]">
-                <p className="text-subtle">بيستلم</p>
+                <p className="text-subtle">يستلم</p>
                 <p className="font-bold text-ink">
                   {req.recipient.name} · <span className="font-normal text-muted">{req.recipient.methodLabel}</span>{" "}
                   {req.recipient.hint && <span className="font-mono text-muted" dir="ltr">{req.recipient.hint}</span>}
@@ -252,7 +252,7 @@ export default function FamilyPay({ id, rates, disabled }: { id: string; rates: 
                 </>
               )}
             </motion.button>
-            <p className="mt-2 text-center text-[11px] text-subtle">بعد الضغط بتظهر ليك حسابات الدفع — حوّل وارفع الإيصال</p>
+            <p className="mt-2 text-center text-[11px] text-subtle">بعد الضغط تظهر حسابات الدفع — حوّل ثم ارفع الإيصال</p>
           </div>
         </>
       )}

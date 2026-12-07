@@ -35,15 +35,15 @@ const STAGES: { s: OrderStatus; short: string; icon: typeof Check }[] = [
   { s: "awaiting_payment", short: "الدفع", icon: Wallet },
   { s: "proof_uploaded", short: "المراجعة", icon: FileCheck2 },
   { s: "processing", short: "التحويل", icon: Send },
-  { s: "delivered", short: "وصلت", icon: BadgeCheck },
+  { s: "delivered", short: "التسليم", icon: BadgeCheck },
 ];
 const ORDER: OrderStatus[] = STAGES.map((x) => x.s);
 const LOG_LABEL: Record<OrderStatus, string> = {
   awaiting_payment: "تم إنشاء الطلب وتثبيت السعر",
   proof_uploaded: "وصل إيصال الدفع",
   processing: "تأكد الدفع — بدأ التحويل",
-  delivered: "وصلت القروش للمستلم",
-  cancelled: "اتلغى الطلب",
+  delivered: "تم تسليم المبلغ للمستلم",
+  cancelled: "تم إلغاء الطلب",
 };
 
 const when = (iso?: string) =>
@@ -80,7 +80,7 @@ function CopyBtn({ text, big }: { text: string; big?: boolean }) {
       <>
         <motion.span key={String(ok)} initial={{ y: 8, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -8, opacity: 0 }} className="flex items-center gap-1">
           {ok ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-          {ok ? "اتنسخ" : "نسخ"}
+          {ok ? "تم النسخ" : "نسخ"}
         </motion.span>
       </>
     </motion.button>
@@ -197,8 +197,8 @@ export default function Tracker({ id }: { id: string }) {
       <Shell>
         <div className="py-24 text-center">
           <XCircle className="mx-auto h-12 w-12 text-subtle" />
-          <h1 className="mt-4 text-xl font-extrabold text-ink">الطلب ده ما لقيناه</h1>
-          <p className="mt-2 text-sm text-muted">اتأكد من الرابط أو كلّمنا في واتساب.</p>
+          <h1 className="mt-4 text-xl font-extrabold text-ink">لم نعثر على هذا الطلب</h1>
+          <p className="mt-2 text-sm text-muted">تأكد من الرابط أو تواصل معنا عبر واتساب.</p>
           <Link href="/" className="mt-6 inline-flex rounded-2xl bg-primary px-6 py-3 font-bold text-white">
             الرئيسية
           </Link>
@@ -229,14 +229,14 @@ export default function Tracker({ id }: { id: string }) {
   const helpMsg = `السلام عليكم، بخصوص طلبي رقم ${order.id}`;
 
   const head = cancelled
-    ? { t: "الطلب اتلغى", s: order.cancelReason || "لو عندك أي استفسار كلّمنا في واتساب" }
+    ? { t: "تم إلغاء الطلب", s: order.cancelReason || "لأي استفسار تواصل معنا عبر واتساب" }
     : delivered
-    ? { t: "وصلت! 🎉", s: `${fmt(order.amountOut)} ${order.to} وصلت لـ ${rName}` }
+    ? { t: "تم التسليم ✓", s: `${fmt(order.amountOut)} ${order.to} وصلت لـ ${rName}` }
     : st === "processing"
-    ? { t: "قروشك في الطريق ✈️", s: "استلمنا دفعتك وبنحوّل هسي — عادةً أقل من 30 دقيقة" }
+    ? { t: "جارٍ التحويل", s: "استلمنا دفعتك ونقوم بالتحويل الآن — عادةً خلال 30 دقيقة" }
     : st === "proof_uploaded"
-    ? { t: "بنراجع الإيصال", s: "بنأكد الدفع خلال دقائق، وبنبدأ التحويل طوالي" }
-    : { t: `حوّل ${fmt(order.amountIn)} ${order.from}`, s: "عشان نبدأ: حوّل للحساب تحت، وارفع صورة الإيصال" };
+    ? { t: "نراجع الإيصال", s: "نؤكد الدفع خلال دقائق ونبدأ التحويل مباشرة" }
+    : { t: `حوّل ${fmt(order.amountIn)} ${order.from}`, s: "للبدء: حوّل المبلغ إلى الحساب أدناه ثم ارفع صورة الإيصال" };
 
   return (
     <Shell>
@@ -271,7 +271,7 @@ export default function Tracker({ id }: { id: string }) {
                   <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-current" />
                 </span>
               )}
-              {cancelled ? "ملغي" : delivered ? "مكتمل" : "شغال مباشر"}
+              {cancelled ? "ملغي" : delivered ? "مكتمل" : "قيد التنفيذ"}
             </span>
             <>
               <motion.h1
@@ -327,7 +327,7 @@ export default function Tracker({ id }: { id: string }) {
         {waiting && (
           <p className={`relative mt-4 flex items-center justify-center gap-1.5 rounded-2xl px-3 py-2 text-[12px] font-semibold ${expired ? "bg-red-500/10 text-red-500" : "bg-surface2 text-muted"}`}>
             <Lock className="h-3.5 w-3.5" />
-            {expired ? "انتهى تثبيت السعر — ارفع الإيصال وبنأكد معاك السعر الحالي" : `السعر مثبّت ليك لحدي ${clock(order.lockedUntil)}`}
+            {expired ? "انتهت مدة تثبيت السعر — ارفع الإيصال وسنؤكد معك السعر الحالي" : `السعر مثبّت ليك لحدي ${clock(order.lockedUntil)}`}
           </p>
         )}
       </motion.section>
@@ -341,7 +341,7 @@ export default function Tracker({ id }: { id: string }) {
       >
         <div aria-hidden className="pointer-events-none absolute -left-12 -top-16 h-44 w-44 rounded-full bg-white/15 blur-2xl" />
         <div className="relative space-y-4 p-5">
-          <Party label="بترسل" name={order.sender.name} amount={`${fmt(order.amountIn)}`} code={order.from} flag={fromC.flag} />
+          <Party label="ترسل" name={order.sender.name} amount={`${fmt(order.amountIn)}`} code={order.from} flag={fromC.flag} />
           <div className="relative mr-5 h-6 border-r-2 border-dashed border-white/35">
             <motion.span
               className="absolute -right-[9px]"
@@ -351,7 +351,7 @@ export default function Tracker({ id }: { id: string }) {
               <Plane className="h-4 w-4 rotate-90" />
             </motion.span>
           </div>
-          <Party label={order.requestedBy ? "بيستلم 💛" : "بيستلم"} name={rName} amount={`${fmt(order.amountOut)}`} code={order.to} flag={toC.flag} big />
+          <Party label={order.requestedBy ? "يستلم" : "يستلم"} name={rName} amount={`${fmt(order.amountOut)}`} code={order.to} flag={toC.flag} big />
         </div>
         {/* perforation */}
         <div className="relative flex items-center">
@@ -366,7 +366,7 @@ export default function Tracker({ id }: { id: string }) {
           </div>
           <div>
             <p className="text-white/70">الرسوم</p>
-            <p className="mt-0.5 font-bold">مجاناً ✓</p>
+            <p className="mt-0.5 font-bold">مجاناً</p>
           </div>
           <button onClick={() => navigator.clipboard?.writeText(order.id)} className="active:scale-95">
             <p className="text-white/70">رقم الطلب</p>
@@ -387,7 +387,7 @@ export default function Tracker({ id }: { id: string }) {
           <StepTitle n={1} t="حوّل المبلغ" />
           <div className="mt-4 flex items-center justify-between rounded-2xl bg-ink p-4 text-bg">
             <div>
-              <p className="text-[11px] opacity-60">المبلغ بالضبط</p>
+              <p className="text-[11px] opacity-60">المبلغ المطلوب بالضبط</p>
               <p className="mt-0.5 font-mono text-[26px] font-extrabold leading-none" dir="ltr">
                 {fmt(order.amountIn)} <span className="text-[14px] opacity-70">{order.from}</span>
               </p>
@@ -402,10 +402,10 @@ export default function Tracker({ id }: { id: string }) {
                   <span className="grid h-10 w-10 place-items-center rounded-xl bg-surface2 text-primary">
                     <Landmark className="h-5 w-5" />
                   </span>
-                  <p className="flex-1 text-[13px] text-muted">بنرسل ليك رقم الحساب في واتساب خلال دقائق</p>
+                  <p className="flex-1 text-[13px] text-muted">سنرسل لك رقم الحساب عبر واتساب خلال دقائق</p>
                 </div>
                 <a
-                  href={whatsappLink(helpMsg + " — محتاج رقم الحساب للدفع")}
+                  href={whatsappLink(helpMsg + " — أحتاج رقم الحساب للدفع")}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="btn-whatsapp mt-3 h-11 w-full rounded-xl text-[13px]"
@@ -462,7 +462,7 @@ export default function Tracker({ id }: { id: string }) {
           transition={{ delay: 0.22 }}
           className="mt-4 rounded-[28px] border border-border bg-surface p-5"
         >
-          <StepTitle n={2} t={st === "proof_uploaded" ? "الإيصال وصلنا" : "ارفع صورة الإيصال"} done={st === "proof_uploaded"} />
+          <StepTitle n={2} t={st === "proof_uploaded" ? "تم استلام الإيصال" : "ارفع صورة الإيصال"} done={st === "proof_uploaded"} />
           <input
             ref={fileRef}
             type="file"
@@ -485,8 +485,8 @@ export default function Tracker({ id }: { id: string }) {
                 </span>
               )}
               <div className="flex-1">
-                <p className="text-[14px] font-bold text-ink">{uploading ? "بنرفع…" : "تم ✓ بنراجع الدفع"}</p>
-                <p className="text-[12px] text-muted">بنرسل ليك إشعار هنا أول ما يتأكد</p>
+                <p className="text-[14px] font-bold text-ink">{uploading ? "جارٍ الرفع…" : "تم — نراجع الدفع"}</p>
+                <p className="text-[12px] text-muted">ستظهر الحالة هنا فور التأكيد</p>
               </div>
               {uploading ? (
                 <Loader2 className="h-5 w-5 animate-spin text-primary" />
@@ -508,7 +508,7 @@ export default function Tracker({ id }: { id: string }) {
                 </motion.span>
               </span>
               <span className="flex-1">
-                <span className="block text-[15px] font-bold text-ink">اختار صورة أو لقطة شاشة</span>
+                <span className="block text-[15px] font-bold text-ink">اختر صورة أو لقطة شاشة</span>
                 <span className="mt-0.5 flex items-center gap-1 text-[12px] text-muted">
                   <Camera className="h-3.5 w-3.5" /> من الكاميرا أو المعرض
                 </span>
@@ -571,7 +571,7 @@ export default function Tracker({ id }: { id: string }) {
         </AnimatePresence>
       </section>
 
-      <p className="mt-5 text-center text-[11px] text-subtle">احفظ الرابط ده — أو لقيته دايماً في «طلباتي»</p>
+      <p className="mt-5 text-center text-[11px] text-subtle">احفظ هذا الرابط — أو تجده دائماً في «طلباتي»</p>
 
       {/* ── Sticky actions ─────────────────────── */}
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-bg/95 px-4 pb-[max(env(safe-area-inset-bottom),12px)] pt-3">
@@ -607,7 +607,7 @@ export default function Tracker({ id }: { id: string }) {
               className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-surface2 text-[14px] font-bold text-ink ring-1 ring-border"
               style={{ height: 52 }}
             >
-              <Share2 className="h-4 w-4" /> {delivered ? "شارك الإيصال" : "شارك التتبع"}
+              <Share2 className="h-4 w-4" /> {delivered ? "مشاركة" : "مشاركة التتبع"}
             </button>
           )}
         </div>

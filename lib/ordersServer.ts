@@ -2,7 +2,7 @@ import type { Firestore, DocumentData } from "firebase-admin/firestore";
 import { buildRates, convertBetween, convertMid, parseRateDoc, type RateRow, type StoredPair } from "./rates";
 import { isForwardDirection, isMultiplyCorridor, validToCurrencies, CURRENCIES, type CurrencyCode } from "./corridors";
 import { formatRate } from "./format";
-import { DISCOUNT_AMOUNT_USDT, DISCOUNT_THRESHOLD_USDT } from "./promotions";
+import { isVip, vipRate, VIP_MARGIN_FACTOR } from "./promotions";
 import { PAYOUT_METHODS, mask } from "./payout";
 import {
   PRICE_LOCK_MIN,
@@ -52,31 +52,36 @@ export interface Quote {
   rate: number;
   rateLine: string;
   margin: number;
+  vip: boolean;
   usdIn: number;
   atBinanceOut: number;
   toUsd: number;
 }
 
-/** Same math as the public calculator. */
+/** Same math as the public calculator. Transfers worth ≥ $2,500 get the
+ *  VIP rate (half the margin) — decided on the normal-rate send value. */
 export function quote(from: CurrencyCode, to: CurrencyCode, amount: number, mode: "send" | "receive", rates: RateRow[]): Quote | null {
   const row = rates.find((r) => r.from === from && r.to === to);
   if (!row || !(amount > 0)) return null;
   const mult = isMultiplyCorridor(from, to);
-  const amountIn = mode === "send" ? amount : mult ? amount / row.rate : amount * row.rate;
-  const received = mode === "receive" ? amount : mult ? amount * row.rate : amount / row.rate;
-  const usdt = convertBetween(amountIn, from, "USDT", rates);
-  const discountOut = usdt !== null && usdt >= DISCOUNT_THRESHOLD_USDT ? convertBetween(DISCOUNT_AMOUNT_USDT, "USDT", to, rates) ?? 0 : 0;
+  const sendAt = (rate: number) => (mode === "send" ? amount : mult ? amount / rate : amount * rate);
+  const usdAtNormal = convertMid(sendAt(row.rate), from, "USDT", rates);
+  const vip = isVip(from === "USD" || from === "USDT" ? sendAt(row.rate) : usdAtNormal);
+  const rate = vip ? vipRate(row, from, to) : row.rate;
+  const amountIn = sendAt(rate);
+  const received = mode === "receive" ? amount : mult ? amount * rate : amount / rate;
   const forward = isForwardDirection(from, to);
   const base = forward ? row.buyPrice ?? row.marketPrice : row.sellPrice ?? row.marketPrice;
   const atBinanceOut = mult ? amountIn * base : amountIn / base;
   const r2 = (n: number) => Math.round(n * 100) / 100;
   return {
     amountIn: r2(amountIn),
-    amountOut: r2(received + discountOut),
-    discountOut: r2(discountOut),
-    rate: row.rate,
-    rateLine: mult ? `1 ${from} = ${formatRate(row.rate)} ${to}` : `1 ${to} = ${formatRate(row.rate)} ${from}`,
-    margin: row.marginPercent,
+    amountOut: r2(received),
+    discountOut: 0,
+    rate,
+    rateLine: mult ? `1 ${from} = ${formatRate(rate)} ${to}` : `1 ${to} = ${formatRate(rate)} ${from}`,
+    margin: vip ? r2(row.marginPercent * VIP_MARGIN_FACTOR) : row.marginPercent,
+    vip,
     usdIn: from === "USD" || from === "USDT" ? amountIn : convertMid(amountIn, from, "USDT", rates) ?? 0,
     atBinanceOut,
     toUsd: to === "USD" || to === "USDT" ? 1 : convertMid(1, to, "USDT", rates) ?? 0,
@@ -286,6 +291,7 @@ export function toPublic(id: string, d: DocumentData, payAccounts: PublicOrder["
     cancelReason: d.cancelReason ?? undefined,
     payAccounts,
     hasQr: !!d.hasQr,
+    vip: !!d.vip,
     requestId: d.requestId ?? undefined,
     requestedBy: d.requestedBy ?? undefined,
   };

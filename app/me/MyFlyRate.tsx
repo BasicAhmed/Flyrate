@@ -112,7 +112,7 @@ export default function MyFlyRate() {
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="flex items-end justify-between gap-3">
         <div>
           <p className="text-[13px] text-muted">أهلاً{name ? ` ${name}` : ""} 👋</p>
-          <h1 className="text-[28px] font-extrabold leading-tight text-ink">FlyRate حقي</h1>
+          <h1 className="text-[28px] font-extrabold leading-tight text-ink">حسابي في FlyRate</h1>
         </div>
         <a
           href="/#calculator"
@@ -125,7 +125,7 @@ export default function MyFlyRate() {
       {/* Stats */}
       <div className="mt-4 grid grid-cols-3 gap-2">
         {[
-          { k: "شغالة هسي", v: active.length },
+          { k: "قيد التنفيذ", v: active.length },
           { k: "وصلت", v: delivered.length },
           { k: "حسابات محفوظة", v: accounts.length },
         ].map((s, i) => (
@@ -184,7 +184,7 @@ function Orders({ orders, onImported }: { orders: PublicOrder[] | null; onImport
       {orders.length === 0 && (
         <div className="flex flex-col items-center gap-2 rounded-3xl border border-dashed border-border py-12 text-center">
           <Inbox className="h-9 w-9 text-subtle" />
-          <p className="font-bold text-ink">لسه ما عملت أي تحويل</p>
+          <p className="font-bold text-ink">لا توجد تحويلات بعد</p>
           <a href="/#calculator" className="mt-2 rounded-full bg-primary px-5 py-2.5 text-[13px] font-bold text-white">
             احسب واطلب
           </a>
@@ -276,8 +276,8 @@ function Accounts({ accounts }: { accounts: SavedAccount[] }) {
       {accounts.length === 0 && !edit && (
         <div className="flex flex-col items-center gap-2 rounded-3xl border border-dashed border-border py-10 text-center">
           <Wallet className="h-9 w-9 text-subtle" />
-          <p className="font-bold text-ink">احفظ حسابك مرة وحدة</p>
-          <p className="max-w-xs text-[12px] text-muted">وبعدها أي تحويل ليك أو لأهلك بيكون بضغطة</p>
+          <p className="font-bold text-ink">احفظ حسابك مرة واحدة</p>
+          <p className="max-w-xs text-[12px] text-muted">وبعدها يصبح أي تحويل لك أو لأهلك بضغطة واحدة</p>
         </div>
       )}
       {accounts.map((a) => {
@@ -456,11 +456,11 @@ function Family({ requests }: { requests: PublicRequest[] }) {
         </span>
         <span className="flex-1">
           <span className="block text-[15px] font-extrabold">اطلب من أهلك</span>
-          <span className="block text-[12px] text-white/85">احسب المبلغ ← اطلب الآن ← «أهلي بيدفعوا»</span>
+          <span className="block text-[12px] text-white/85">احسب المبلغ ← اطلب الآن ← «أهلي يدفعون»</span>
         </span>
         <ArrowLeft size={18} />
       </a>
-      {requests.length === 0 && <p className="py-6 text-center text-[13px] text-muted">لسه ما أرسلت أي رابط</p>}
+      {requests.length === 0 && <p className="py-6 text-center text-[13px] text-muted">لم ترسل أي رابط بعد</p>}
       {requests.map((r) => {
         const link = `${typeof location !== "undefined" ? location.origin : ""}/r/${r.id}`;
         const paid = !!r.orderId && r.orderStatus !== "cancelled";
@@ -472,7 +472,7 @@ function Family({ requests }: { requests: PublicRequest[] }) {
                   paid ? TONE[r.orderStatus ?? "processing"] : "bg-amber-500/12 text-amber-600 dark:text-amber-400"
                 }`}
               >
-                {paid ? STATUS_LABEL[r.orderStatus!] : "بانتظار أهلك"}
+                {paid ? STATUS_LABEL[r.orderStatus!] : "بانتظار الدفع"}
               </span>
               <span className="text-[11px] text-subtle">{formatRelativeTime(r.createdAt)}</span>
             </div>
@@ -488,12 +488,12 @@ function Family({ requests }: { requests: PublicRequest[] }) {
               ) : (
                 <>
                   <a
-                    href={whatsappLink(`السلام عليكم 💛\nمحتاج ${fmt(r.amountOut)} ${r.to}${r.message ? ` — ${r.message}` : ""}.\nادفعوا من هنا:\n${link}`, "")}
+                    href={whatsappLink(`السلام عليكم،\nأحتاج ${fmt(r.amountOut)} ${r.to}${r.message ? ` (${r.message})` : ""}.\nيمكنكم الدفع من هنا:\n${link}`, "")}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="btn-whatsapp h-10 flex-1 rounded-xl text-[13px]"
                   >
-                    <WhatsAppIcon size={16} /> أرسل تاني
+                    <WhatsAppIcon size={16} /> إرسال مجدداً
                   </a>
                   <button
                     onClick={() => navigator.clipboard?.writeText(link).then(() => (setCopied(r.id), setTimeout(() => setCopied(null), 1400)))}
