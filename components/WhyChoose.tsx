@@ -34,7 +34,7 @@ function Tile({ item, i }: { item: (typeof ITEMS)[number]; i: number }) {
           style={{ background: "radial-gradient(260px circle at var(--mx,50%) var(--my,50%), rgba(254,82,0,0.16), transparent 70%)" }}
         />
         {item.big && (
-          <div aria-hidden className="pointer-events-none absolute -bottom-16 -left-10 size-48 rounded-full bg-primary/10 blur-2xl" />
+          <div aria-hidden className="glow-dark-only pointer-events-none absolute -bottom-16 -left-10 size-48 rounded-full bg-primary/10 blur-2xl" />
         )}
         <div className="relative">
           <div className="inline-flex rounded-2xl bg-primary/10 p-3 text-primary transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-110">

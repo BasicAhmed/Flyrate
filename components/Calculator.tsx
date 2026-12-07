@@ -532,7 +532,7 @@ export default function Calculator(props: { rates: RateRow[]; disabledFlows?: st
           document.getElementById(`calc-${side}`)?.focus();
         }}
         className={`relative cursor-text rounded-[22px] p-4 transition-all duration-200 sm:p-5 ${
-          active ? "bg-surface2 ring-2 ring-primary/60" : "bg-surface2/70 ring-1 ring-border/60"
+          active ? "bg-surface2/60 ring-2 ring-primary/70 dark:bg-surface2" : "bg-surface2/60 ring-1 ring-border dark:bg-surface2/70 dark:ring-border/60"
         }`}
       >
         <div className="flex items-center justify-between">
@@ -561,7 +561,7 @@ export default function Calculator(props: { rates: RateRow[]; disabledFlows?: st
             aria-label={side === "send" ? "المبلغ المرسل" : "المبلغ المستلم"}
             className={`min-w-0 flex-1 bg-transparent text-left font-mono font-bold tabular-nums outline-none placeholder:text-subtle/50 ${sizeFor(
               value || "0"
-            )} ${side === "receive" ? "text-primary" : "text-ink"}`}
+            )} ${side === "receive" ? "text-ink dark:text-primary" : "text-ink"}`}
           />
         </div>
         {side === "send" && (
@@ -591,8 +591,8 @@ export default function Calculator(props: { rates: RateRow[]; disabledFlows?: st
   return (
     <section id="calculator" className="relative scroll-mt-16 overflow-x-clip pb-12 pt-5 sm:pt-10 lg:pb-20">
       {/* ambient background */}
-      <div aria-hidden className="pointer-events-none absolute inset-0 bg-grid-fade" />
-      <div aria-hidden className="pointer-events-none absolute -right-40 -top-10 size-[26rem] rounded-full bg-primary/15 blur-3xl" />
+      <div aria-hidden className="glow-dark-only pointer-events-none absolute inset-0 bg-grid-fade" />
+      <div aria-hidden className="glow-dark-only pointer-events-none absolute -right-40 -top-10 size-[26rem] rounded-full bg-primary/15 blur-3xl" />
       <div className="container-page relative grid grid-cols-[minmax(0,1fr)] items-center gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,34rem)] lg:gap-14">
         {/* Copy */}
         <div className="min-w-0 text-center lg:text-right">
@@ -610,7 +610,7 @@ export default function Calculator(props: { rates: RateRow[]; disabledFlows?: st
               </span>
             )}
             <span className="inline-block animate-word-in">حوّل أموالك</span>{" "}
-            <span className="inline-block animate-word-in bg-brand-gradient bg-clip-text text-transparent [animation-delay:.12s]">بأفضل سعر</span>
+            <span className="inline-block animate-word-in text-primary [animation-delay:.12s] dark:bg-brand-gradient dark:bg-clip-text dark:text-transparent">بأفضل سعر</span>
           </h1>
           <p className="mx-auto mt-3 hidden max-w-lg text-lg leading-relaxed text-muted sm:block lg:mx-0">
             احسب المبلغ، اطلب في ثوانٍ، وتابع تحويلك حتى التسليم. ويمكنك أيضاً إرسال رابط لأهلك ليدفعوا عنك من أي مكان.
@@ -639,7 +639,7 @@ export default function Calculator(props: { rates: RateRow[]; disabledFlows?: st
         </div>
 
         <div className="relative mx-auto w-full min-w-0 max-w-xl">
-          <div aria-hidden className="absolute -inset-8 -z-10 rounded-[3rem] bg-primary/10 blur-3xl" />
+          <div aria-hidden className="glow-dark-only absolute -inset-8 -z-10 rounded-[3rem] bg-primary/10 blur-3xl" />
 
           {/* Popular routes */}
           <div className="no-scrollbar -mx-5 mb-3 overflow-x-auto px-5" dir="ltr">
@@ -665,7 +665,7 @@ export default function Calculator(props: { rates: RateRow[]; disabledFlows?: st
             </div>
           </div>
 
-          <div className="relative rounded-[30px] bg-gradient-to-b from-primary/40 via-border/40 to-border/30 p-px shadow-lift">
+          <div className="relative rounded-[30px] bg-border p-px shadow-card dark:bg-gradient-to-b dark:from-primary/40 dark:via-border/40 dark:to-border/30 dark:shadow-lift">
             <div className="rounded-[29px] bg-surface p-3 sm:p-4">
               {meName && (
                 <div className="mb-2.5 flex items-center justify-between px-1.5">

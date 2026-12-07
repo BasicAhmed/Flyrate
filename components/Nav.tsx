@@ -48,7 +48,7 @@ export default function Nav() {
   return (
     <header
       className={`sticky top-0 z-50 transition-colors duration-300 ${
-        scrolled ? "bg-bg/90 backdrop-blur border-b border-border" : "bg-transparent"
+        scrolled ? "bg-surface/95 backdrop-blur border-b border-border dark:bg-bg/90" : "bg-surface border-b border-border dark:border-transparent dark:bg-transparent"
       }`}
     >
       <nav className="container-page flex h-16 items-center justify-between">

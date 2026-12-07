@@ -14,7 +14,7 @@ export default function FamilyBand() {
   });
   return (
     <section id="family" className="relative overflow-hidden border-t border-border py-20 sm:py-28">
-      <div aria-hidden className="pointer-events-none absolute -left-32 top-10 size-96 rounded-full bg-emerald-500/10 blur-3xl" />
+      <div aria-hidden className="glow-dark-only pointer-events-none absolute -left-32 top-10 size-96 rounded-full bg-emerald-500/10 blur-3xl" />
       <div className="container-page relative grid items-center gap-12 lg:grid-cols-2">
         <Reveal>
           <p className="eyebrow">جديد في FlyRate</p>

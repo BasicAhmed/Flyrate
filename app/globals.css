@@ -23,21 +23,26 @@
 }
 
 .light {
-  --color-primary: 234 74 0;
-  --color-accent: 217 119 6;
-  --shadow-rgb: 40 30 20;
-  --highlight-rgb: 255 255 255;
-  --shadow-card: 0 1px 2px rgba(20, 20, 25, 0.06), 0 8px 24px -12px rgba(20, 20, 25, 0.12);
-  --shadow-raised: 0 2px 4px rgba(20, 20, 25, 0.06), 0 20px 40px -18px rgba(20, 20, 25, 0.18);
+  /* Clean, professional remittance look: white + cool grey, navy text,
+     brand orange only for actions and highlights */
   color-scheme: light;
-  --color-bg: 250 250 249;
+  --color-bg: 246 247 249;
   --color-surface: 255 255 255;
-  --color-surface2: 243 242 239;
-  --color-border: 228 226 221;
-  --color-ink: 18 18 20;
-  --color-muted: 90 90 95;
-  --color-subtle: 140 140 145;
+  --color-surface2: 241 243 246;
+  --color-border: 228 231 236;
+  --color-ink: 11 27 51;
+  --color-muted: 91 100 117;
+  --color-subtle: 138 147 163;
+  --color-primary: 254 82 0;
+  --color-accent: 255 122 47;
+  --shadow-rgb: 16 24 40;
+  --highlight-rgb: 255 255 255;
+  --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.05), 0 8px 24px -12px rgba(16, 24, 40, 0.12);
+  --shadow-raised: 0 2px 4px rgba(16, 24, 40, 0.05), 0 16px 32px -16px rgba(16, 24, 40, 0.16);
 }
+
+/* Light mode: no decorative glows — keep it calm and crisp */
+.light .glow-dark-only { display: none; }
 
 * {
   scroll-behavior: smooth;
