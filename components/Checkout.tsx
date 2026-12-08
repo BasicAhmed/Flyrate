@@ -17,6 +17,7 @@ import {
   Plus,
   QrCode,
   ShieldCheck,
+  Sparkles,
   Trash2,
   User,
   Users,
@@ -76,6 +77,8 @@ export default function Checkout(props: {
   const [link, setLink] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [qrBusy, setQrBusy] = useState(false);
+  const [readBusy, setReadBusy] = useState(false);
+  const readRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
 
@@ -156,6 +159,26 @@ export default function Checkout(props: {
       setError(e instanceof Error ? e.message : String(e));
     }
     setQrBusy(false);
+  }
+
+  /** AI: fill the recipient form from a photo of a card, QR or screenshot */
+  async function readFromPhoto(f: File) {
+    setReadBusy(true);
+    setError("");
+    try {
+      const image = await compressImage(f, 1400);
+      const r = await fetch("/api/ai/read-account", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ to, image }),
+      });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || "تعذرت القراءة");
+      setDraft((d) => ({ method: j.method, fields: { ...d.fields, ...j.fields }, qr: j.isQr ? image : d.qr }));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+    setReadBusy(false);
   }
 
   async function submit() {
@@ -371,6 +394,30 @@ export default function Checkout(props: {
 
                   {editing && (
                     <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="space-y-3 rounded-2xl border border-border bg-surface p-4">
+                      <input
+                        ref={readRef}
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          e.target.value = "";
+                          if (f) readFromPhoto(f);
+                        }}
+                      />
+                      <button
+                        onClick={() => readRef.current?.click()}
+                        disabled={readBusy}
+                        className="flex w-full items-center gap-3 rounded-xl bg-gradient-to-l from-primary/[.10] to-primary/[.03] p-3 text-right ring-1 ring-primary/25 active:scale-[.99]"
+                      >
+                        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary text-white">
+                          {readBusy ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
+                        </span>
+                        <span className="flex-1">
+                          <span className="block text-[13px] font-bold text-ink">{readBusy ? "نقرأ البيانات…" : "املأ البيانات من صورة"}</span>
+                          <span className="block text-[11px] text-muted">صورة البطاقة، QR، أو لقطة شاشة للحساب</span>
+                        </span>
+                      </button>
                       <p className="text-[13px] font-bold text-ink">طريقة الاستلام</p>
                       <div className="flex flex-wrap gap-2">
                         {methods.map((x) => (

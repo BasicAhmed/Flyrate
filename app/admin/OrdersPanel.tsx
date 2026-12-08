@@ -4,6 +4,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Ban,
+  Bot,
+  ShieldAlert,
+  Sparkles,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -22,7 +25,7 @@ import { CURRENCIES, FROM_CURRENCIES, isForwardDirection, isMultiplyCorridor } f
 import { convertMid } from "@/lib/rateMath";
 import type { RateRow } from "@/lib/rates";
 import { STATUS_LABEL, type AdminOrder, type OrderStatus } from "@/lib/ordersCore";
-import { fetchOrderImage, fetchPayAccounts, orderAction, savePayAccounts, type PayAccounts } from "@/lib/ordersAdmin";
+import { aiAction, fetchOrderImage, fetchPayAccounts, orderAction, recheckReceipt, savePayAccounts, type PayAccounts } from "@/lib/ordersAdmin";
 import { compressImage } from "@/lib/imageCompress";
 import { formatRelativeTime } from "@/lib/relativeTime";
 import type { SaleEntry } from "@/lib/sales";
@@ -52,6 +55,20 @@ const FILTERS: { id: Filter; label: string }[] = [
 const isActive = (s: OrderStatus) => s !== "delivered" && s !== "cancelled";
 /** Profit if paid exactly what the customer was quoted. */
 const expectedProfit = (o: AdminOrder) => (o.atBinanceOut - (o.paidOut ?? o.amountOut)) * (o.toUsd || 0);
+
+/** Simple fraud / risk flags an admin should see before paying out. */
+function riskFlags(o: AdminOrder, all: AdminOrder[]): string[] {
+  const f: string[] = [];
+  const rc = o.receiptCheck;
+  if (rc?.verdict === "reject") f.push("⛔ الإيصال مرفوض");
+  else if (rc?.verdict === "check") f.push("⚠️ الإيصال يحتاج مراجعة");
+  if (rc?.duplicateOf) f.push(`نفس إيصال ${rc.duplicateOf}`);
+  const phone = o.sender.phone.replace(/\D/g, "").slice(-9);
+  const mine = all.filter((x) => x.id !== o.id && x.sender.phone.replace(/\D/g, "").slice(-9) === phone);
+  if (!mine.some((x) => x.status === "delivered") && o.usdIn >= 1000) f.push("عميل جديد بمبلغ كبير");
+  if (mine.filter((x) => x.status === "cancelled").length >= 2) f.push("ألغى طلبات قبل كده");
+  return f;
+}
 
 /** Profit if you pay it out now at today's Binance price (prices move after the 30-min lock). */
 function liveProfit(o: AdminOrder, rates: RateRow[]): number | undefined {
@@ -185,6 +202,10 @@ export default function OrdersPanel({
                       <span className="truncate text-[14px] font-bold text-ink">{o.sender.name}</span>
                       <span className="flex items-center gap-1.5 font-mono text-[11px] text-subtle" dir="ltr">
                         {o.vip && <span className="rounded bg-amber-500/15 px-1 text-[9.5px] font-bold text-amber-600">VIP</span>}
+                        {riskFlags(o, orders).length > 0 && (
+                          <span className="rounded bg-red-500/15 px-1 text-[9.5px] font-bold text-red-600">⚠ {riskFlags(o, orders).length}</span>
+                        )}
+                        {o.receiptCheck?.verdict === "ok" && <span className="rounded bg-emerald-500/15 px-1 text-[9.5px] font-bold text-emerald-600">AI ✓</span>}
                         {o.hasQr && <span className="rounded bg-primary/10 px-1 text-[9.5px] font-bold text-primary">QR</span>}
                         {o.requestedBy && <span>💛</span>}#{o.id}
                       </span>
@@ -208,6 +229,7 @@ export default function OrdersPanel({
       <PayAccountsEditor onError={onError} />
 
       <OrderSheet
+        all={orders}
         order={open}
         today={today}
         onClose={() => setOpenId(null)}
@@ -233,6 +255,7 @@ function CopyChip({ text }: { text: string }) {
 }
 
 function OrderSheet({
+  all,
   order: o,
   today,
   onClose,
@@ -240,6 +263,7 @@ function OrderSheet({
   onSale,
   onError,
 }: {
+  all: AdminOrder[];
   order: AdminOrder | null;
   today: string;
   onClose: () => void;
@@ -255,6 +279,9 @@ function OrderSheet({
   const [payout, setPayout] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [aiBusy, setAiBusy] = useState<"check" | "reply" | null>(null);
+  const [reply, setReply] = useState<string | null>(null);
+  const [replyHint, setReplyHint] = useState("");
   const [reason, setReason] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   const id = o?.id;
@@ -265,6 +292,8 @@ function OrderSheet({
     setPayout(null);
     setCancelOpen(false);
     setReason("");
+    setReply(null);
+    setReplyHint("");
     if (!o) return;
     setPaid(String(o.paidOut ?? o.amountOut));
     if (o.hasQr) fetchOrderImage(o.id, "qr").then(setQr);
@@ -452,6 +481,134 @@ function OrderSheet({
                 <img src={proof} alt="إيصال" onClick={() => setZoom(proof)} className="max-h-72 w-full cursor-zoom-in rounded-2xl object-contain bg-surface2" />
               ) : (
                 <p className="text-[12px] text-red-500">ما قدرنا نحمّل الصورة</p>
+              )}
+              {o.hasProof && (
+                <div
+                  className={`mt-3 rounded-xl p-3 text-[12.5px] ${
+                    !o.receiptCheck
+                      ? "bg-surface2"
+                      : o.receiptCheck.verdict === "ok"
+                      ? "bg-emerald-500/10"
+                      : o.receiptCheck.verdict === "check"
+                      ? "bg-amber-500/10"
+                      : "bg-red-500/10"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-1.5 font-bold text-ink">
+                      <Bot size={14} />
+                      {!o.receiptCheck
+                        ? "فحص الذكاء الاصطناعي"
+                        : o.receiptCheck.verdict === "ok"
+                        ? "✓ الإيصال مطابق"
+                        : o.receiptCheck.verdict === "check"
+                        ? "⚠️ يحتاج مراجعة"
+                        : "⛔ مرفوض"}
+                    </span>
+                    <button
+                      onClick={async () => {
+                        setAiBusy("check");
+                        try {
+                          const c = await recheckReceipt(o.id);
+                          if (c) onOrder({ ...o, receiptCheck: c });
+                        } catch (e) {
+                          onError(e instanceof Error ? e.message : String(e));
+                        }
+                        setAiBusy(null);
+                      }}
+                      disabled={!!aiBusy}
+                      className="flex items-center gap-1 text-[11.5px] font-bold text-primary"
+                    >
+                      {aiBusy === "check" ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}
+                      {o.receiptCheck ? "إعادة الفحص" : "افحص الآن"}
+                    </button>
+                  </div>
+                  {o.receiptCheck && (
+                    <>
+                      <p className="mt-1 text-muted">{o.receiptCheck.summary}</p>
+                      {o.receiptCheck.issues.map((x, i) => (
+                        <p key={i} className="mt-0.5 font-semibold text-red-600 dark:text-red-400">
+                          • {x}
+                        </p>
+                      ))}
+                      <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-[11.5px] text-muted">
+                        <span>
+                          المبلغ: <b className="font-mono text-ink">{o.receiptCheck.amount} {o.receiptCheck.currency}</b>
+                        </span>
+                        <span>التاريخ: {o.receiptCheck.date || "—"}</span>
+                        <span>البنك: {o.receiptCheck.bank || "—"}</span>
+                        <span className="truncate">
+                          المرجع: <span className="font-mono">{o.receiptCheck.reference || "—"}</span>
+                        </span>
+                        <span className="col-span-2 truncate">المستفيد: {o.receiptCheck.payeeName || "—"}</span>
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Risk flags */}
+            {riskFlags(o, all).length > 0 && (
+              <div className="card flex items-start gap-2.5 border-red-500/30 bg-red-500/[.05] p-3">
+                <ShieldAlert size={17} className="mt-0.5 shrink-0 text-red-500" />
+                <div className="text-[12.5px] text-ink">
+                  {riskFlags(o, all).map((x) => (
+                    <p key={x}>{x}</p>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* AI reply */}
+            <div className="card space-y-2 p-3">
+              {reply === null ? (
+                <div className="flex gap-2">
+                  <input
+                    value={replyHint}
+                    onChange={(e) => setReplyHint(e.target.value)}
+                    placeholder="رسالة للعميل… (اختياري: ماذا تريد أن تقول)"
+                    className="min-w-0 flex-1 rounded-xl border border-border bg-surface2 px-3 py-2 text-[16px] text-ink outline-none focus:border-primary"
+                  />
+                  <button
+                    onClick={async () => {
+                      setAiBusy("reply");
+                      try {
+                        const r = await aiAction<{ message: string }>({ action: "reply", orderId: o.id, instruction: replyHint || undefined });
+                        setReply(r.message);
+                      } catch (e) {
+                        onError(e instanceof Error ? e.message : String(e));
+                      }
+                      setAiBusy(null);
+                    }}
+                    disabled={!!aiBusy}
+                    className="flex shrink-0 items-center gap-1.5 rounded-xl bg-ink px-3 text-[12.5px] font-bold text-bg"
+                  >
+                    {aiBusy === "reply" ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />} اكتب
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <textarea
+                    value={reply}
+                    onChange={(e) => setReply(e.target.value)}
+                    rows={5}
+                    className="w-full rounded-xl border border-border bg-surface2 p-3 text-[15px] leading-relaxed text-ink outline-none focus:border-primary"
+                  />
+                  <div className="flex gap-2">
+                    <a
+                      href={`${wa}?text=${encodeURIComponent(reply)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-500 text-[13px] font-bold text-white"
+                    >
+                      <Send size={14} /> أرسل في واتساب
+                    </a>
+                    <button onClick={() => setReply(null)} className="rounded-xl bg-surface2 px-3 text-[12.5px] font-bold text-muted">
+                      إلغاء
+                    </button>
+                  </div>
+                </>
               )}
             </div>
 
