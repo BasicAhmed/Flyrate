@@ -183,6 +183,8 @@ export default function Tracker({ id }: { id: string }) {
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || "فشل الرفع");
       navigator.vibrate?.([20, 40, 20]);
+      // AI receipt check runs on its own request — the customer doesn't wait for it
+      fetch(`/api/orders/${id}/check`, { method: "POST", keepalive: true }).catch(() => {});
       await load();
     } catch (e) {
       setPreview(null);

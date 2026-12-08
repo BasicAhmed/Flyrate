@@ -54,7 +54,21 @@ export interface AdminOrder extends PublicOrder {
   profitUsd?: number;
   saleId?: string;
   ref?: string; // ambassador / referral code
-  liveProfitUsd?: number; // profit if paid out at today's Binance price (open orders)
+  liveProfitUsd?: number;
+  receiptCheck?: {
+    verdict: "ok" | "check" | "reject";
+    summary: string;
+    issues: string[];
+    amount: number;
+    currency: string;
+    date: string;
+    bank: string;
+    reference: string;
+    payeeName: string;
+    senderName: string;
+    duplicateOf?: string;
+    checkedAt: string;
+  }; // profit if paid out at today's Binance price (open orders)
 }
 
 export const PRICE_LOCK_MIN = 30;

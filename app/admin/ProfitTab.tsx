@@ -22,6 +22,7 @@ import { CURRENCIES, FROM_CURRENCIES, isForwardDirection, isMultiplyCorridor, va
 import { formatSmart } from "@/lib/format";
 import { cacheGet, cacheSet } from "@/lib/localCache";
 import OrdersPanel from "./OrdersPanel";
+import AiPanel from "./AiPanel";
 import type { AdminOrder } from "@/lib/ordersCore";
 import CapitalCard from "./CapitalCard";
 import HistoryPanel from "./HistoryPanel";
@@ -375,6 +376,7 @@ export default function ProfitTab({
         </button>
       )}
 
+      {view === "insights" && <AiPanel authReady onError={onError} />}
       {view === "insights" && (
         <InsightsPanel sales={sales} rates={rates} target={dailyTarget} today={today} disabledFlows={disabledFlows} />
       )}

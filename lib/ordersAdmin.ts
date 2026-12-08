@@ -57,3 +57,30 @@ export function ding() {
     setTimeout(() => ctx.close(), 900);
   } catch {}
 }
+
+/* ── AI (admin) ── */
+export const aiState = () => call<AiState>("/api/admin/ai");
+export const aiAction = <T = Record<string, unknown>>(body: Record<string, unknown>) => call<T>("/api/admin/ai", body);
+export async function recheckReceipt(id: string) {
+  const token = await auth?.currentUser?.getIdToken();
+  const r = await fetch(`/api/orders/${id}/check?force=1`, { method: "POST", headers: { Authorization: `Bearer ${token}` } });
+  const j = await r.json().catch(() => null);
+  if (!r.ok) throw new Error(j?.error || `HTTP ${r.status}`);
+  return j?.check;
+}
+
+export interface AiSuggestion {
+  flow: string;
+  current: number;
+  suggested: number;
+  reason: string;
+  confidence: "high" | "medium" | "low";
+  applied?: boolean;
+}
+export interface AiState {
+  enabled: boolean;
+  usage: { month: string; used: number; cap: number; byFeature: Record<string, number> };
+  pricing: { autopilot: boolean; maxStep: number; last: { at: string; summary: string; suggestions: AiSuggestion[]; auto: boolean } | null };
+  brief: { headline: string; bullets: string[]; actions: string[]; at: string; day: string } | null;
+  competitors: { flow: string; rate: number; source: string; raw: string; at: string; unit: string; ours: number | null; diffPct: number | null }[];
+}

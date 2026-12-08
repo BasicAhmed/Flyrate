@@ -1,0 +1,21 @@
+name: ui-preview
+on: push
+permissions:
+  contents: write
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: NEXT_TELEMETRY_DISABLED=1 npx next build
+      - run: (npx next start -p 3000 &) && sleep 6
+      - run: npm i --no-save playwright@1.48.2 && npx playwright install --with-deps chromium
+      - run: mkdir -p shots && node ci/shots.mjs
+      - if: always()
+        run: |
+          git config user.name ci && git config user.email ci@example.com
+          for f in shots/*.png; do npx -y sharp-cli@4 -i "$f" -o "$f.jpg" resize 780 >/dev/null 2>&1 || true; done
+          git add -f shots && git commit -qm "ci: screenshots" && git push -q origin HEAD:perf-check

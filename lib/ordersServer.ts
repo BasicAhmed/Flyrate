@@ -308,6 +308,7 @@ export function toAdmin(id: string, d: DocumentData): AdminOrder {
     profitUsd: d.profitUsd ?? undefined,
     saleId: d.saleId ?? undefined,
     ref: d.ref ?? undefined,
+    receiptCheck: d.receiptCheck ?? undefined,
   };
 }
 
