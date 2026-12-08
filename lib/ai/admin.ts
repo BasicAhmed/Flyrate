@@ -215,7 +215,7 @@ export async function morningBrief(db: Firestore) {
   ]);
   const ymd = (d: DocumentData) => new Date((d.createdAt?.toDate?.() ?? new Date(0)).getTime() + MYT).toISOString().slice(0, 10);
   const yOrders = docs.filter((d) => ymd(d.data()) === y).map((d) => d.data());
-  const open = docs.map((d) => ({ id: d.id, ...d.data() })).filter((o: Record<string, unknown>) => !["delivered", "cancelled"].includes(String(o.status)));
+  const open: Record<string, unknown>[] = docs.map((d) => ({ id: d.id, ...d.data() } as Record<string, unknown>)).filter((o) => !["delivered", "cancelled"].includes(String(o.status)));
   const waitMin = (o: Record<string, unknown>) => Math.round((Date.now() - ((o.createdAt as { toDate: () => Date })?.toDate?.().getTime() ?? Date.now())) / 60000);
   const warnings = docs.map((d) => d.data()).filter((o) => o.receiptCheck && o.receiptCheck.verdict !== "ok" && o.status !== "cancelled");
   const sales = salesSnap.docs.map((d) => d.data());
